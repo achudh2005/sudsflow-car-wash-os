@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.pglite/**',
       '**/coverage/**',
+      'apps/web/android/**',
+      'apps/web/ios/**',
     ],
   },
   js.configs.recommended,

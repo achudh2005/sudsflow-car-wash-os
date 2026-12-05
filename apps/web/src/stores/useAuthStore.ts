@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { RoleSlug } from '@sudsflow/shared';
+import { getApiBase } from '../lib/api';
 
 export interface AuthUser {
   id: string;
@@ -23,8 +24,6 @@ interface AuthState {
   hasPermission: (perm: string) => boolean;
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || '';
-
 export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   user: null,
@@ -36,7 +35,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   refreshSession: async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/auth/refresh`, {
+      const res = await fetch(`${getApiBase()}/api/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
       });

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { apiRequest, ApiClientError } from '../../lib/api';
+import { apiRequest, ApiClientError, getApiBase, setApiBase } from '../../lib/api';
 import { useAuthStore, type AuthUser } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { WashTunnelIcon } from '../../components/carwash/CarWashIcons';
@@ -17,6 +17,8 @@ export function LoginPage() {
   const [needsTotp, setNeedsTotp] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [serverUrl, setServerUrl] = useState(() => getApiBase());
+  const [showServerConfig, setShowServerConfig] = useState(false);
 
   const [forceChangeOpen, setForceChangeOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -53,10 +55,14 @@ export function LoginPage() {
           setNeedsTotp(true);
           setError('Enter the 6-digit code from your authenticator app.');
         } else {
+          if (err.code === 'ERR_NETWORK' || err.status === 404) {
+            setShowServerConfig(true);
+          }
           setError(err.message);
         }
       } else {
-        setError('Unable to sign in right now. Please try again.');
+        setShowServerConfig(true);
+        setError('Unable to reach the SudsFlow API server. Check Server URL below.');
       }
     } finally {
       setLoading(false);
@@ -139,10 +145,32 @@ export function LoginPage() {
               <Link to="/forgot-password" className="text-[var(--sf-accent)] hover:underline">
                 Forgot password?
               </Link>
+              <button
+                type="button"
+                onClick={() => setShowServerConfig((v) => !v)}
+                className="text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] underline cursor-pointer"
+              >
+                Server URL
+              </button>
               <Link to="/" className="text-[var(--sf-text-muted)] hover:text-[var(--sf-text)]">
                 ← Back to website
               </Link>
             </div>
+
+            {showServerConfig && (
+              <div className="pt-3 border-t border-[var(--sf-border)] space-y-2">
+                <Input
+                  label="API Server URL (for Mobile APK / LAN)"
+                  value={serverUrl}
+                  onChange={(e) => {
+                    setServerUrl(e.target.value);
+                    setApiBase(e.target.value);
+                  }}
+                  placeholder="http://192.168.1.10:4000"
+                  hint="Enter your PC/Cloud API URL when using the Android APK."
+                />
+              </div>
+            )}
           </form>
 
           {import.meta.env.DEV && (

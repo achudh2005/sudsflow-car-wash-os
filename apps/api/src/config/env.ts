@@ -51,6 +51,11 @@ if (
 }
 
 export const env = parsed.data;
-export const corsOrigins = env.CORS_ORIGINS.split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+export const corsOrigins = Array.from(
+  new Set([
+    ...env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
+    'https://localhost',
+    'http://localhost',
+    'capacitor://localhost',
+  ]),
+);
