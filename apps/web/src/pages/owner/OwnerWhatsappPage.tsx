@@ -1,0 +1,215 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatDateIST } from '@sudsflow/shared';
+import { apiRequest } from '../../lib/api';
+import { useToastStore } from '../../stores/useToastStore';
+import { Badge, Button, Card, Modal } from '../../components/carwash/ui';
+
+interface WhatsappStatus {
+  provider: string;
+  isMockMode: boolean;
+  configured: boolean;
+}
+
+interface WhatsappLog {
+  id: string;
+  recipientPhone: string;
+  messageType: string;
+  category: string;
+  body: string;
+  provider: string;
+  providerMessageId: string | null;
+  status: string;
+  createdAt: string;
+}
+
+interface MessageTemplate {
+  id: string;
+  key: string;
+  category: string;
+  language: string;
+  bodyTemplate: string;
+  isEnabled: boolean;
+}
+
+export function OwnerWhatsappPage() {
+  const qc = useQueryClient();
+  const pushToast = useToastStore((s) => s.push);
+  const [editingTpl, setEditingTpl] = useState<MessageTemplate | null>(null);
+  const [tplBody, setTplBody] = useState('');
+
+  const { data: status } = useQuery({
+    queryKey: ['whatsapp-status'],
+    queryFn: () => apiRequest<WhatsappStatus>('/api/whatsapp/status'),
+  });
+
+  const { data: logs } = useQuery({
+    queryKey: ['whatsapp-logs'],
+    queryFn: () => apiRequest<WhatsappLog[]>('/api/whatsapp/logs'),
+  });
+
+  const { data: templates } = useQuery({
+    queryKey: ['whatsapp-templates'],
+    queryFn: () => apiRequest<MessageTemplate[]>('/api/whatsapp/templates'),
+  });
+
+  const simMutation = useMutation({
+    mutationFn: ({ providerMessageId, nextStatus }: { providerMessageId: string; nextStatus: 'delivered' | 'read' | 'failed' }) =>
+      apiRequest('/api/whatsapp/simulate-webhook', {
+        method: 'POST',
+        body: JSON.stringify({ providerMessageId, status: nextStatus }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp-logs'] });
+      pushToast({ title: 'Delivery status updated via simulator' });
+    },
+  });
+
+  const saveTplMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/api/whatsapp/templates/${editingTpl!.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ bodyTemplate: tplBody, isEnabled: editingTpl!.isEnabled }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp-templates'] });
+      pushToast({ title: 'Template updated' });
+      setEditingTpl(null);
+    },
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <Badge variant={status?.isMockMode ? 'gold' : 'mint'}>
+            {status?.isMockMode ? 'Test / Simulator Mode' : 'WhatsApp Cloud API Live'}
+          </Badge>
+          <h1 className="text-2xl font-extrabold tracking-tight mt-1.5">
+            WhatsApp Automation & Simulator
+          </h1>
+          <p className="text-sm text-[var(--sf-text-muted)]">
+            Official Cloud API integration, bilingual templates, and real delivery tracking.
+          </p>
+        </div>
+      </div>
+
+      {status?.isMockMode && (
+        <Card className="border-amber-500/40 bg-amber-500/5 space-y-1">
+          <h2 className="font-bold text-sm">Running in Test / Simulator Mode</h2>
+          <p className="text-xs text-[var(--sf-text-muted)]">
+            Set <code>WHATSAPP_PROVIDER=cloud</code>, <code>WHATSAPP_CLOUD_PHONE_NUMBER_ID</code>,
+            and <code>WHATSAPP_CLOUD_ACCESS_TOKEN</code> in <code>.env</code> to send live
+            messages. Below you can simulate delivery & read webhooks.
+          </p>
+        </Card>
+      )}
+
+      <Card className="space-y-3">
+        <h2 className="font-bold text-sm">Message Delivery Logs</h2>
+        {!logs?.length ? (
+          <p className="text-xs text-[var(--sf-text-muted)]">
+            No WhatsApp messages sent yet. Tap &ldquo;Notify Ready on WhatsApp&rdquo; on any
+            Ready-for-Pickup order.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {logs.map((l) => (
+              <div
+                key={l.id}
+                className="p-3.5 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold">{l.recipientPhone}</span>
+                    <Badge>{l.category}</Badge>
+                    <Badge
+                      variant={
+                        l.status === 'read' || l.status === 'delivered'
+                          ? 'mint'
+                          : l.status === 'failed'
+                            ? 'coral'
+                            : 'aqua'
+                      }
+                    >
+                      {l.status.toUpperCase()}
+                    </Badge>
+                  </div>
+                  <span className="text-[11px] text-[var(--sf-text-muted)]">
+                    {formatDateIST(l.createdAt)}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--sf-text-muted)]">{l.body}</p>
+                {l.provider === 'mock' && l.providerMessageId && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {(['delivered', 'read', 'failed'] as const).map((st) => (
+                      <Button
+                        key={st}
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          simMutation.mutate({
+                            providerMessageId: l.providerMessageId!,
+                            nextStatus: st,
+                          })
+                        }
+                      >
+                        Simulate {st}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="font-bold text-sm">Bilingual Templates (EN / ML)</h2>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {(templates ?? []).map((tpl) => (
+            <div
+              key={tpl.id}
+              className="p-3.5 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold">{tpl.key}</span>
+                <Badge variant="aqua">{tpl.language.toUpperCase()}</Badge>
+              </div>
+              <p className="text-xs text-[var(--sf-text-muted)]">{tpl.bodyTemplate}</p>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setEditingTpl(tpl);
+                  setTplBody(tpl.bodyTemplate);
+                }}
+              >
+                Edit Template
+              </Button>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Modal
+        open={Boolean(editingTpl)}
+        onClose={() => setEditingTpl(null)}
+        title={`Edit ${editingTpl?.key ?? ''} (${editingTpl?.language.toUpperCase()})`}
+      >
+        <div className="space-y-4">
+          <textarea
+            rows={4}
+            value={tplBody}
+            onChange={(e) => setTplBody(e.target.value)}
+            className="w-full p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] text-sm"
+          />
+          <Button onClick={() => saveTplMutation.mutate()} loading={saveTplMutation.isPending}>
+            Save Template
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

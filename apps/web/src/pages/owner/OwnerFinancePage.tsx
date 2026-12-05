@@ -1,0 +1,324 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatDateIST, formatINRFromPaise, rupeesToPaise, type AccountingSummary } from '@sudsflow/shared';
+import { apiRequest } from '../../lib/api';
+import { useToastStore } from '../../stores/useToastStore';
+import { Badge, Button, Card, Input, Modal } from '../../components/carwash/ui';
+
+interface InvoiceRow {
+  invoice: {
+    id: string;
+    orderId: string;
+    invoiceNumber: string;
+    totalPaise: number;
+    paidPaise: number;
+    status: string;
+    issuedAt: string;
+  };
+  customerName: string;
+  plateFormatted: string;
+  orderNumber: string;
+}
+
+interface ExpenseRow {
+  expense: {
+    id: string;
+    amountPaise: number;
+    description: string;
+    expenseDate: string;
+    paymentMethod: string;
+    vendor: string | null;
+  };
+  categoryName: string;
+  isDirectCost: boolean;
+}
+
+interface OrderToBill {
+  id: string;
+  orderNumber: string;
+  plateFormatted: string;
+  totalPaise: number;
+}
+
+export function OwnerFinancePage() {
+  const qc = useQueryClient();
+  const pushToast = useToastStore((s) => s.push);
+
+  const [expenseOpen, setExpenseOpen] = useState(false);
+  const [catName, setCatName] = useState('Chemicals & Consumables');
+  const [isDirect, setIsDirect] = useState(true);
+  const [expRupees, setExpRupees] = useState('');
+  const [expDesc, setExpDesc] = useState('');
+
+  const [payModal, setPayModal] = useState<InvoiceRow | null>(null);
+  const [payRupees, setPayRupees] = useState('');
+  const [payMethod, setPayMethod] = useState<'upi' | 'cash' | 'card'>('upi');
+
+  const { data: summary } = useQuery({
+    queryKey: ['financial-summary'],
+    queryFn: () => apiRequest<AccountingSummary>('/api/financial/summary'),
+  });
+
+  const { data: invoices } = useQuery({
+    queryKey: ['invoices'],
+    queryFn: () => apiRequest<InvoiceRow[]>('/api/invoices'),
+  });
+
+  const { data: expenses } = useQuery({
+    queryKey: ['expenses'],
+    queryFn: () => apiRequest<ExpenseRow[]>('/api/expenses'),
+  });
+
+  const { data: orders } = useQuery({
+    queryKey: ['orders', 'for-billing'],
+    queryFn: () => apiRequest<OrderToBill[]>('/api/orders'),
+  });
+
+  const genInvoiceMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      apiRequest(`/api/invoices/order/${orderId}`, {
+        method: 'POST',
+        body: JSON.stringify({ applyGst: true, discountPaise: 0 }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['financial-summary'] });
+      pushToast({ title: 'GST Invoice generated' });
+    },
+  });
+
+  const payMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/api/payments', {
+        method: 'POST',
+        body: JSON.stringify({
+          orderId: payModal!.invoice.orderId,
+          invoiceId: payModal!.invoice.id,
+          amountPaise: rupeesToPaise(payRupees),
+          method: payMethod,
+          paymentType: 'full',
+        }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['financial-summary'] });
+      pushToast({ title: 'Payment recorded!' });
+      setPayModal(null);
+    },
+  });
+
+  const expenseMutation = useMutation({
+    mutationFn: (e: FormEvent) => {
+      e.preventDefault();
+      return apiRequest('/api/expenses', {
+        method: 'POST',
+        body: JSON.stringify({
+          categoryName: catName,
+          isDirectCost: isDirect,
+          amountPaise: rupeesToPaise(expRupees),
+          description: expDesc,
+          expenseDate: new Date().toISOString().slice(0, 10),
+          paymentMethod: 'upi',
+        }),
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['expenses'] });
+      qc.invalidateQueries({ queryKey: ['financial-summary'] });
+      pushToast({ title: 'Expense recorded' });
+      setExpenseOpen(false);
+      setExpRupees('');
+      setExpDesc('');
+    },
+  });
+
+  const invoicedOrderIds = new Set((invoices ?? []).map((i) => i.invoice.orderId));
+  const unbilledOrders = (orders ?? []).filter((o) => !invoicedOrderIds.has(o.id)).slice(0, 5);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <Badge variant="gold">Derived Ledger · Integer Paise</Badge>
+          <h1 className="text-2xl font-extrabold tracking-tight mt-1.5">
+            Finance, Invoices & P&amp;L
+          </h1>
+          <p className="text-sm text-[var(--sf-text-muted)]">
+            Real-time accounting derived strictly from invoices, payments, refunds, and expenses.
+          </p>
+        </div>
+        <Button onClick={() => setExpenseOpen(true)}>+ Record Expense</Button>
+      </div>
+
+      {/* Derived Accounting Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Net Revenue</p>
+          <p className="text-2xl font-extrabold tabular-nums mt-1">
+            {formatINRFromPaise(summary?.netRevenuePaise ?? 0)}
+          </p>
+        </Card>
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Paid Cash Collected</p>
+          <p className="text-2xl font-extrabold tabular-nums mt-1 text-[var(--sf-mint)]">
+            {formatINRFromPaise(summary?.paidCashPaise ?? 0)}
+          </p>
+        </Card>
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Unpaid Receivables</p>
+          <p className="text-2xl font-extrabold tabular-nums mt-1 text-[var(--sf-gold)]">
+            {formatINRFromPaise(summary?.unpaidReceivablesPaise ?? 0)}
+          </p>
+        </Card>
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Net Operating Profit</p>
+          <p className="text-2xl font-extrabold tabular-nums mt-1 text-[var(--sf-accent)]">
+            {formatINRFromPaise(summary?.netOperatingProfitPaise ?? 0)}
+          </p>
+        </Card>
+      </div>
+
+      {/* Quick Generate Invoice */}
+      {unbilledOrders.length > 0 && (
+        <Card className="space-y-3">
+          <h2 className="font-bold text-sm">Ready to Invoice</h2>
+          <div className="flex flex-wrap gap-2">
+            {unbilledOrders.map((o) => (
+              <Button
+                key={o.id}
+                size="sm"
+                variant="secondary"
+                onClick={() => genInvoiceMutation.mutate(o.id)}
+              >
+                Invoice {o.plateFormatted} ({o.orderNumber})
+              </Button>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Invoices List */}
+      <Card className="space-y-3">
+        <h2 className="font-bold text-sm">Digital GST Invoices</h2>
+        {!invoices?.length ? (
+          <p className="text-xs text-[var(--sf-text-muted)]">No invoices generated yet.</p>
+        ) : (
+          <div className="divide-y divide-[var(--sf-border)]">
+            {invoices.map((row) => {
+              const due = Math.max(0, row.invoice.totalPaise - row.invoice.paidPaise);
+              return (
+                <div
+                  key={row.invoice.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-sm">
+                        {row.invoice.invoiceNumber}
+                      </span>
+                      <Badge
+                        variant={
+                          row.invoice.status === 'paid'
+                            ? 'mint'
+                            : row.invoice.status === 'partial'
+                              ? 'gold'
+                              : 'coral'
+                        }
+                      >
+                        {row.invoice.status.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-[var(--sf-text-muted)]">
+                      {row.plateFormatted} · {row.customerName} · {formatDateIST(row.invoice.issuedAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold tabular-nums text-sm">
+                      {formatINRFromPaise(row.invoice.totalPaise)}
+                    </span>
+                    {due > 0 && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setPayModal(row);
+                          setPayRupees(String(due / 100));
+                        }}
+                      >
+                        Record Payment
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* Expenses List */}
+      <Card className="space-y-3">
+        <h2 className="font-bold text-sm">Recent Expenses</h2>
+        <div className="divide-y divide-[var(--sf-border)]">
+          {(expenses ?? []).slice(0, 10).map((e) => (
+            <div key={e.expense.id} className="py-2.5 flex items-center justify-between text-xs">
+              <div>
+                <span className="font-semibold">{e.categoryName}</span> · {e.expense.description}
+              </div>
+              <span className="font-bold tabular-nums text-[var(--sf-coral)]">
+                −{formatINRFromPaise(e.expense.amountPaise)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Record Payment Modal */}
+      <Modal
+        open={Boolean(payModal)}
+        onClose={() => setPayModal(null)}
+        title={`Record Payment · ${payModal?.invoice.invoiceNumber ?? ''}`}
+      >
+        <div className="space-y-4">
+          <Input
+            label="Amount (₹)"
+            type="number"
+            value={payRupees}
+            onChange={(e) => setPayRupees(e.target.value)}
+          />
+          <div className="flex gap-2">
+            {(['upi', 'cash', 'card'] as const).map((m) => (
+              <Button
+                key={m}
+                size="sm"
+                variant={payMethod === m ? 'primary' : 'secondary'}
+                onClick={() => setPayMethod(m)}
+                className="flex-1 uppercase"
+              >
+                {m}
+              </Button>
+            ))}
+          </div>
+          <Button onClick={() => payMutation.mutate()} loading={payMutation.isPending} className="w-full">
+            Save Payment
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Record Expense Modal */}
+      <Modal open={expenseOpen} onClose={() => setExpenseOpen(false)} title="Record Business Expense">
+        <form onSubmit={(e) => expenseMutation.mutate(e)} className="space-y-4">
+          <Input label="Category" value={catName} onChange={(e) => setCatName(e.target.value)} required />
+          <Input label="Amount (₹)" type="number" value={expRupees} onChange={(e) => setExpRupees(e.target.value)} required />
+          <Input label="Description" value={expDesc} onChange={(e) => setExpDesc(e.target.value)} required />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={isDirect} onChange={(e) => setIsDirect(e.target.checked)} />
+            Direct Service Cost (chemicals/consumables)
+          </label>
+          <Button type="submit" loading={expenseMutation.isPending} className="w-full">
+            Save Expense
+          </Button>
+        </form>
+      </Modal>
+    </div>
+  );
+}

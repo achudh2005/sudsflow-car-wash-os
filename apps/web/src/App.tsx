@@ -9,6 +9,7 @@ import { CommandPalette } from './components/layout/CommandPalette';
 import { AppShell } from './components/layout/AppShell';
 import { HomePage } from './pages/public/HomePage';
 import { AboutPage } from './pages/public/AboutPage';
+import { CustomerStatusPage } from './pages/public/CustomerStatusPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
@@ -16,6 +17,8 @@ import { OwnerDashboardPage } from './pages/owner/OwnerDashboardPage';
 import { OwnerOrdersBoardPage } from './pages/owner/OwnerOrdersBoardPage';
 import { OwnerCustomersPage } from './pages/owner/OwnerCustomersPage';
 import { OwnerPackagesPage } from './pages/owner/OwnerPackagesPage';
+import { OwnerFinancePage } from './pages/owner/OwnerFinancePage';
+import { OwnerWhatsappPage } from './pages/owner/OwnerWhatsappPage';
 import { OwnerAttendancePage } from './pages/owner/OwnerAttendancePage';
 import { OwnerEmployeesPage } from './pages/owner/OwnerEmployeesPage';
 import { OwnerSettingsPage } from './pages/owner/OwnerSettingsPage';
@@ -89,6 +92,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/status/:token" element={<CustomerStatusPage />} />
           <Route path="/design" element={<DesignSystemPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -122,6 +126,22 @@ export function App() {
             element={
               <RequireAuth allowedRoles={['owner', 'manager']}>
                 <OwnerPackagesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/finance"
+            element={
+              <RequireAuth allowedRoles={['owner']}>
+                <OwnerFinancePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/whatsapp"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerWhatsappPage />
               </RequireAuth>
             }
           />

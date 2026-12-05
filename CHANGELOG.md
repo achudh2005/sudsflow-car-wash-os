@@ -2,6 +2,15 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [0.3.0] - Phase 3: WhatsApp, Customer Experience, Billing and Finance
+
+### Added
+- `MessagingProvider` interface with official WhatsApp Cloud API v21.0 provider & Mock/Test Simulator.
+- Bilingual (English + Malayalam) template manager, consent & quiet-hours enforcement, webhook signature verification, and two-way `STATUS` / `STOP` / `START` handling.
+- Ready for Pickup button with 8-second Undo delay, idempotency keys, and real delivery tracking.
+- Tokenized bilingual Customer Status Page (`/status/:token`) with live bay progress, UPI payment URI, and 5-star Google review / private complaint routing.
+- Digital GST Invoices (gap-free Indian FY numbering, 9% CGST + 9% SGST split), Payments, Refunds, Cash Drawer sessions, Expenses, and derived integer-paise P&L (`docs/accounting.md`).
+
 ## [0.2.0] - Phase 2: Operations Core
 
 ### Added

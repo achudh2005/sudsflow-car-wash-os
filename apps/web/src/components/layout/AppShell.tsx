@@ -16,6 +16,8 @@ const OWNER_NAV = [
   { to: '/owner/orders', label: 'Live Bay Board', perm: PERMISSIONS.ORDERS_READ },
   { to: '/owner/customers', label: 'Customers', perm: PERMISSIONS.CUSTOMERS_READ },
   { to: '/owner/packages', label: 'Packages', perm: PERMISSIONS.PACKAGES_READ },
+  { to: '/owner/finance', label: 'Finance & Invoices', perm: PERMISSIONS.FINANCE_REPORTS },
+  { to: '/owner/whatsapp', label: 'WhatsApp', perm: PERMISSIONS.WHATSAPP_MANAGE },
   { to: '/owner/employees', label: 'Employees', perm: PERMISSIONS.EMPLOYEES_READ },
   { to: '/owner/attendance', label: 'Attendance', perm: PERMISSIONS.ATTENDANCE_MANAGE },
   { to: '/owner/audit', label: 'Audit Logs', perm: PERMISSIONS.AUDIT_READ },
