@@ -2,6 +2,15 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [1.0.0] - Phase 5: Owner Intelligence, Multi-branch Readiness, Hardening & Deployment
+
+### Added
+- Owner BI Analytics (`Recharts` Revenue vs Expenses, Popular Packages, CSV export) and Automated Daily Business Report (Workflow 6).
+- Owner-only AI Business Assistant using whitelisted read-only analytics tools with audit logging.
+- Multi-branch management & consolidated reporting (`/api/branches`).
+- Waiting-Lounge TV Board (`/lounge`).
+- Production Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`), `docker/docker-compose.prod.yml`, GitHub Actions CI (`.github/workflows/ci.yml`), and production/security/user documentation (`docs/deployment.md`, `docs/security.md`, `docs/user-guides.md`).
+
 ## [0.4.0] - Phase 4: Retention, People Intelligence, Inventory and Growth
 
 ### Added
