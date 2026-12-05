@@ -36,6 +36,8 @@ import { emitBranchEvent } from '../../realtime/socket.js';
 import { Errors } from '../../utils/errors.js';
 import { auditService } from '../audit/audit.service.js';
 import { notificationsService } from '../notifications/notifications.service.js';
+import { remindersService } from '../reminders/reminders.service.js';
+import { growthService } from '../growth/growth.service.js';
 
 export class OrdersService {
   async list(
@@ -686,6 +688,9 @@ export class OrdersService {
       previousStatus: existing.status,
       status: ORDER_STATUS.DELIVERED,
     });
+
+    await remindersService.scheduleForCompletedOrder(branchId, orderId);
+    await growthService.awardLoyaltyWash(branchId, existing.customerId, orderId);
 
     return updated!;
   }

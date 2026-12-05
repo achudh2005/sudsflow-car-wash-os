@@ -24,6 +24,12 @@ import { notificationsRouter } from './modules/notifications/notifications.route
 import { whatsappRouter } from './modules/messaging/messaging.routes.js';
 import { financeRouter } from './modules/finance/finance.routes.js';
 import { customerStatusRouter } from './modules/public/status.routes.js';
+import { remindersRouter } from './modules/reminders/reminders.routes.js';
+import { growthRouter } from './modules/growth/growth.routes.js';
+import { bookingsRouter } from './modules/bookings/bookings.routes.js';
+import { peopleRouter } from './modules/people/people.routes.js';
+import { inventoryRouter } from './modules/inventory/inventory.routes.js';
+import { complaintsRouter } from './modules/complaints/complaints.routes.js';
 import { sendSuccess } from './utils/response.js';
 import { authenticate, requirePermission } from './middleware/auth.js';
 import { PERMISSIONS } from '@sudsflow/shared';
@@ -86,6 +92,12 @@ export function createApp() {
   app.use('/api/sync', syncRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/whatsapp', whatsappRouter);
+  app.use('/api/reminders', remindersRouter);
+  app.use('/api/growth', growthRouter);
+  app.use('/api/bookings', bookingsRouter);
+  app.use('/api/people', peopleRouter);
+  app.use('/api/inventory', inventoryRouter);
+  app.use('/api/complaints', complaintsRouter);
   app.use('/api', financeRouter);
 
   // Guarded financial/salary placeholder endpoints for Phase 1 RBAC verification
