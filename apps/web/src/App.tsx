@@ -19,6 +19,10 @@ import { OwnerCustomersPage } from './pages/owner/OwnerCustomersPage';
 import { OwnerPackagesPage } from './pages/owner/OwnerPackagesPage';
 import { OwnerFinancePage } from './pages/owner/OwnerFinancePage';
 import { OwnerWhatsappPage } from './pages/owner/OwnerWhatsappPage';
+import { OwnerRemindersPage } from './pages/owner/OwnerRemindersPage';
+import { OwnerGrowthPage } from './pages/owner/OwnerGrowthPage';
+import { OwnerPeoplePage } from './pages/owner/OwnerPeoplePage';
+import { OwnerInventoryPage } from './pages/owner/OwnerInventoryPage';
 import { OwnerAttendancePage } from './pages/owner/OwnerAttendancePage';
 import { OwnerEmployeesPage } from './pages/owner/OwnerEmployeesPage';
 import { OwnerSettingsPage } from './pages/owner/OwnerSettingsPage';
@@ -142,6 +146,38 @@ export function App() {
             element={
               <RequireAuth allowedRoles={['owner', 'manager']}>
                 <OwnerWhatsappPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/reminders"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerRemindersPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/growth"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerGrowthPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/people"
+            element={
+              <RequireAuth allowedRoles={['owner']}>
+                <OwnerPeoplePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/inventory"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerInventoryPage />
               </RequireAuth>
             }
           />

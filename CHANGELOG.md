@@ -2,6 +2,14 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [0.4.0] - Phase 4: Retention, People Intelligence, Inventory and Growth
+
+### Added
+- Automated 14-day / 21-day Reminder Scheduler with cancel-on-return, opt-out checks, monthly marketing frequency caps, duplicate protection, and funnel analytics.
+- CRM Segmentation (`New`, `Regular`, `VIP`, `Overdue 21d+`, `Lost 60d+`), transactional anti-duplicate Coupons, Loyalty Ledger (6 washes = 1 free), and Capacity-aware Bookings.
+- Employee Performance analytics (task-level credit & rework count) and Salary management with auto-posting to business expenses.
+- Inventory management with low-stock alerts, stock adjustments, and valuation, plus Complaint Resolution.
+
 ## [0.3.0] - Phase 3: WhatsApp, Customer Experience, Billing and Finance
 
 ### Added
