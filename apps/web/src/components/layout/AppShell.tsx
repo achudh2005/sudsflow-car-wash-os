@@ -13,7 +13,11 @@ import {
 
 const OWNER_NAV = [
   { to: '/owner', label: 'Dashboard', end: true },
+  { to: '/owner/orders', label: 'Live Bay Board', perm: PERMISSIONS.ORDERS_READ },
+  { to: '/owner/customers', label: 'Customers', perm: PERMISSIONS.CUSTOMERS_READ },
+  { to: '/owner/packages', label: 'Packages', perm: PERMISSIONS.PACKAGES_READ },
   { to: '/owner/employees', label: 'Employees', perm: PERMISSIONS.EMPLOYEES_READ },
+  { to: '/owner/attendance', label: 'Attendance', perm: PERMISSIONS.ATTENDANCE_MANAGE },
   { to: '/owner/audit', label: 'Audit Logs', perm: PERMISSIONS.AUDIT_READ },
   { to: '/owner/settings', label: 'Settings', perm: PERMISSIONS.SETTINGS_READ },
   { to: '/design', label: 'Design System' },
@@ -21,8 +25,11 @@ const OWNER_NAV = [
 
 const STAFF_NAV = [
   { to: '/staff', label: 'My Bay', end: true },
-  { to: '/staff/profile', label: 'Profile & Sessions' },
-  { to: '/design', label: 'Design' },
+  { to: '/staff/register', label: 'Check-In' },
+  { to: '/staff/queue', label: 'Queue' },
+  { to: '/staff/qc', label: 'QC Check' },
+  { to: '/staff/attendance', label: 'Attendance' },
+  { to: '/staff/profile', label: 'Profile' },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

@@ -14,6 +14,13 @@ import { employeesRouter } from './modules/employees/employees.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { publicRouter } from './modules/public/public.routes.js';
+import { customersRouter } from './modules/customers/customers.routes.js';
+import { vehiclesRouter } from './modules/vehicles/vehicles.routes.js';
+import { packagesRouter } from './modules/packages/packages.routes.js';
+import { ordersRouter } from './modules/orders/orders.routes.js';
+import { attendanceRouter } from './modules/attendance/attendance.routes.js';
+import { syncRouter } from './modules/sync/sync.routes.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { sendSuccess } from './utils/response.js';
 import { authenticate, requirePermission } from './middleware/auth.js';
 import { PERMISSIONS } from '@sudsflow/shared';
@@ -67,6 +74,13 @@ export function createApp() {
   app.use('/api/employees', employeesRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/audit', auditRouter);
+  app.use('/api/customers', customersRouter);
+  app.use('/api/vehicles', vehiclesRouter);
+  app.use('/api/packages', packagesRouter);
+  app.use('/api/orders', ordersRouter);
+  app.use('/api/attendance', attendanceRouter);
+  app.use('/api/sync', syncRouter);
+  app.use('/api/notifications', notificationsRouter);
 
   // Guarded financial/salary placeholder endpoints for Phase 1 RBAC verification
   app.get(

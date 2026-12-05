@@ -452,8 +452,8 @@ export async function seedDatabase(db: SudsDb = getDb()): Promise<{
     }
   }
 
-  // 8. 1 month of attendance & sample expenses
-  for (let d = 0; d < 26; d++) {
+  // 8. 1 month of historical attendance (yesterday back 26 days) & sample expenses
+  for (let d = 1; d <= 26; d++) {
     const dateObj = new Date(Date.now() - d * 86400000);
     const workDate = dateObj.toISOString().slice(0, 10);
     for (const empId of empList) {

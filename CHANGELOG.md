@@ -2,6 +2,18 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [0.2.0] - Phase 2: Operations Core
+
+### Added
+- Customer CRM & Vehicle registry with Indian plate normalization, duplicate detection, and returning-vehicle lookup ("Welcome back, visit #N").
+- Owner-managed Service Packages & per-category versioned pricing.
+- Quick Vehicle Check-In & Service Order creation with queue-aware ETA, key-tag, and valuables checklist.
+- Strict 9-stage Order Status State Machine (`job_status_history`), task-level employee assignments (`job_assignments`, `job_tasks`), and least-loaded assignee recommendation.
+- Quality Control checklist with fail-and-return rework tracking.
+- Staff Attendance (check-in/out, late & overtime tracking, leave requests, immutable history, owner audit-logged corrections).
+- IndexedDB Offline Outbox + idempotent `/api/sync/outbox` batch replay.
+- Socket.IO branch/role-scoped real-time layer, Owner Live Bay/Kanban/List Board, and Mobile-First Staff Portal.
+
 ## [0.1.0] - Phase 1: Foundation, Design System, Security Base, Public Website
 
 ### Added

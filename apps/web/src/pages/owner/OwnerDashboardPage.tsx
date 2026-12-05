@@ -1,124 +1,110 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { formatINRFromPaise } from '@sudsflow/shared';
+import { ORDER_STATUS_LABELS, type OrderStatus } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { Badge, Button, Card } from '../../components/carwash/ui';
 import { SoapSkeleton } from '../../components/carwash/WashLoaders';
-import { SparkleGleamIcon, WashTunnelIcon } from '../../components/carwash/CarWashIcons';
 
-interface EmployeeRow {
-  id: string;
-  fullName: string;
-  designation: string;
-  roleSlug: string;
-  baseSalaryPaise: number;
-  isActive: boolean;
+interface OverviewResponse {
+  counts: {
+    received: number;
+    waiting: number;
+    washing: number;
+    qualityCheck: number;
+    readyForPickup: number;
+    deliveredToday: number;
+  };
+  staff: {
+    totalEmployees: number;
+    presentToday: number;
+  };
+  recentActivity: Array<{
+    id: string;
+    orderNumber: string;
+    plateFormatted: string;
+    packageName: string;
+    status: OrderStatus;
+    customerName: string;
+  }>;
 }
 
 export function OwnerDashboardPage() {
-  const { data: employees, isLoading } = useQuery({
-    queryKey: ['employees'],
-    queryFn: () => apiRequest<EmployeeRow[]>('/api/employees'),
+  const { isOnline } = useRealtimeSync();
+
+  const { data: overview, isLoading } = useQuery({
+    queryKey: ['owner-overview'],
+    queryFn: () => apiRequest<OverviewResponse>('/api/orders/overview'),
   });
 
-  const { data: studio } = useQuery({
-    queryKey: ['public-studio'],
-    queryFn: () => apiRequest<{ carsWashedCount: number; businessName: string }>('/api/public/studio'),
-  });
-
-  const activeStaff = employees?.filter((e) => e.isActive).length ?? 0;
-  const totalPayrollPaise =
-    employees?.filter((e) => e.isActive).reduce((acc, e) => acc + e.baseSalaryPaise, 0) ?? 0;
+  const stats = [
+    { label: 'Received', value: overview?.counts.received ?? 0, tone: 'aqua' as const },
+    { label: 'Waiting', value: overview?.counts.waiting ?? 0, tone: 'default' as const },
+    { label: 'Being Washed', value: overview?.counts.washing ?? 0, tone: 'aqua' as const },
+    { label: 'Quality Check', value: overview?.counts.qualityCheck ?? 0, tone: 'gold' as const },
+    { label: 'Ready for Pickup', value: overview?.counts.readyForPickup ?? 0, tone: 'mint' as const },
+    { label: 'Delivered Today', value: overview?.counts.deliveredToday ?? 0, tone: 'mint' as const },
+  ];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <Badge variant="mint">Studio Online</Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant={isOnline ? 'mint' : 'coral'}>
+              {isOnline ? '● Live Studio Overview' : 'Reconnecting...'}
+            </Badge>
+            <Badge variant="aqua">
+              Staff Present: {overview?.staff.presentToday ?? 0}/{overview?.staff.totalEmployees ?? 0}
+            </Badge>
+          </div>
           <h1 className="text-2xl font-extrabold tracking-tight mt-1.5">
-            {studio?.businessName ?? 'Owner Command Center'}
+            Owner Command Center
           </h1>
-          <p className="text-sm text-[var(--sf-text-muted)]">
-            Phase 1 Foundation active — Workforce, RBAC, Security & Settings are live.
-          </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link to="/owner/orders">
+            <Button size="sm">Open Live Bay Board</Button>
+          </Link>
           <Link to="/owner/employees">
-            <Button size="sm">Manage Team</Button>
-          </Link>
-          <Link to="/owner/settings">
-            <Button size="sm" variant="secondary">
-              Studio Settings
-            </Button>
+            <Button size="sm" variant="secondary">Manage Team</Button>
           </Link>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <p className="text-xs font-medium text-[var(--sf-text-muted)] uppercase">
-            Total Vehicles Washed
-          </p>
-          <p className="text-3xl font-extrabold tabular-nums mt-2">
-            {studio?.carsWashedCount ?? '—'}
-          </p>
-          <p className="text-xs text-[var(--sf-mint)] mt-1">From PostgreSQL records</p>
-        </Card>
-
-        <Card>
-          <p className="text-xs font-medium text-[var(--sf-text-muted)] uppercase">Active Staff</p>
-          {isLoading ? (
-            <SoapSkeleton className="h-9 w-20 mt-2 rounded-xl" />
-          ) : (
-            <p className="text-3xl font-extrabold tabular-nums mt-2">{activeStaff}</p>
-          )}
-          <p className="text-xs text-[var(--sf-text-muted)] mt-1">Role-isolated accounts</p>
-        </Card>
-
-        <Card>
-          <p className="text-xs font-medium text-[var(--sf-text-muted)] uppercase">
-            Monthly Base Payroll
-          </p>
-          {isLoading ? (
-            <SoapSkeleton className="h-9 w-32 mt-2 rounded-xl" />
-          ) : (
-            <p className="text-3xl font-extrabold tabular-nums mt-2">
-              {formatINRFromPaise(totalPayrollPaise)}
-            </p>
-          )}
-          <p className="text-xs text-[var(--sf-text-muted)] mt-1">Stored in integer paise</p>
-        </Card>
-
-        <Card>
-          <p className="text-xs font-medium text-[var(--sf-text-muted)] uppercase">Security & Audit</p>
-          <p className="text-3xl font-extrabold mt-2 flex items-center gap-2">
-            <SparkleGleamIcon className="text-[var(--sf-accent)]" size={24} />
-            <span>RBAC</span>
-          </p>
-          <Link to="/owner/audit" className="text-xs text-[var(--sf-accent)] hover:underline mt-1 inline-block">
-            View immutable audit log →
-          </Link>
-        </Card>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {stats.map((st) => (
+          <Card key={st.label} className="p-4">
+            <p className="text-xs font-medium text-[var(--sf-text-muted)]">{st.label}</p>
+            {isLoading ? (
+              <SoapSkeleton className="h-8 w-12 mt-2 rounded-lg" />
+            ) : (
+              <p className="text-3xl font-extrabold tabular-nums mt-1">{st.value}</p>
+            )}
+          </Card>
+        ))}
       </div>
 
-      <Card className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--sf-aqua-glow)] text-[var(--sf-accent)] flex items-center justify-center shrink-0">
-            <WashTunnelIcon size={24} />
-          </div>
-          <div>
-            <h2 className="font-bold">Next in Phase 2: Live Operations Core</h2>
-            <p className="text-sm text-[var(--sf-text-muted)]">
-              Quick plate check-in, 9-stage status machine, QC checklist, live Bay/Kanban board,
-              WebSockets, and Staff Attendance.
-            </p>
-          </div>
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold">Live Shop Activity</h2>
+          <Link to="/owner/orders" className="text-xs text-[var(--sf-accent)] hover:underline">
+            View all orders →
+          </Link>
         </div>
-        <Link to="/design">
-          <Button variant="secondary" size="sm">
-            Explore /design
-          </Button>
-        </Link>
+        <div className="divide-y divide-[var(--sf-border)]">
+          {(overview?.recentActivity ?? []).slice(0, 8).map((item) => (
+            <div key={item.id} className="py-2.5 flex items-center justify-between gap-3">
+              <div>
+                <span className="font-mono font-bold text-sm">{item.plateFormatted}</span>
+                <span className="text-xs text-[var(--sf-text-muted)] ml-2">
+                  {item.packageName} · {item.customerName}
+                </span>
+              </div>
+              <Badge variant="aqua">{ORDER_STATUS_LABELS[item.status]}</Badge>
+            </div>
+          ))}
+        </div>
       </Card>
     </div>
   );

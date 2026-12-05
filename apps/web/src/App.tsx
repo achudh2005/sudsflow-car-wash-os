@@ -13,10 +13,18 @@ import { DesignSystemPage } from './pages/DesignSystemPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { OwnerDashboardPage } from './pages/owner/OwnerDashboardPage';
+import { OwnerOrdersBoardPage } from './pages/owner/OwnerOrdersBoardPage';
+import { OwnerCustomersPage } from './pages/owner/OwnerCustomersPage';
+import { OwnerPackagesPage } from './pages/owner/OwnerPackagesPage';
+import { OwnerAttendancePage } from './pages/owner/OwnerAttendancePage';
 import { OwnerEmployeesPage } from './pages/owner/OwnerEmployeesPage';
 import { OwnerSettingsPage } from './pages/owner/OwnerSettingsPage';
 import { OwnerAuditPage } from './pages/owner/OwnerAuditPage';
 import { StaffDashboardPage } from './pages/staff/StaffDashboardPage';
+import { StaffRegisterPage } from './pages/staff/StaffRegisterPage';
+import { StaffQueuePage } from './pages/staff/StaffQueuePage';
+import { StaffQcPage } from './pages/staff/StaffQcPage';
+import { StaffAttendancePage } from './pages/staff/StaffAttendancePage';
 import { StaffProfilePage } from './pages/staff/StaffProfilePage';
 
 const queryClient = new QueryClient({
@@ -94,6 +102,38 @@ export function App() {
             }
           />
           <Route
+            path="/owner/orders"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerOrdersBoardPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/customers"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerCustomersPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/packages"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerPackagesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/attendance"
+            element={
+              <RequireAuth allowedRoles={['owner', 'manager']}>
+                <OwnerAttendancePage />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="/owner/employees"
             element={
               <RequireAuth allowedRoles={['owner', 'manager']}>
@@ -123,6 +163,38 @@ export function App() {
             element={
               <RequireAuth>
                 <StaffDashboardPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/staff/register"
+            element={
+              <RequireAuth>
+                <StaffRegisterPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/staff/queue"
+            element={
+              <RequireAuth>
+                <StaffQueuePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/staff/qc"
+            element={
+              <RequireAuth>
+                <StaffQcPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/staff/attendance"
+            element={
+              <RequireAuth>
+                <StaffAttendancePage />
               </RequireAuth>
             }
           />
