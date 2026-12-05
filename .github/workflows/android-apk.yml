@@ -1,0 +1,59 @@
+name: Build & Release Android APK (iQOO Neo 10+ / Android 15)
+
+on:
+  push:
+    tags:
+      - 'v*-android*'
+      - 'v1.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared & web bundle
+        run: npm run build --workspace=@sudsflow/shared && npm run build --workspace=@sudsflow/web
+
+      - name: Sync Capacitor Android
+        working-directory: apps/web
+        run: npx cap sync android
+
+      - name: Build Android APK (arm64-v8a / Android 15 targetSdk 35)
+        working-directory: apps/web/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare APK artifact
+        run: |
+          cp apps/web/android/app/build/outputs/apk/debug/app-debug.apk SudsFlow-iQOO-Neo10-Android15.apk
+
+      - name: Upload APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.1-android' }}
+          name: SudsFlow Android APK (iQOO Neo 10 & Android 15+)
+          body: |
+            ### SudsFlow: Car Wash Business OS — Mobile APK
+            - **Optimized for**: iQOO Neo 10 & above (Snapdragon `arm64-v8a`, Android 15 / SDK 35, 144Hz AMOLED, edge-to-edge safe areas)
+            - **Minimum Android**: Android 8.0 (API 26)+
+            - **iOS Project**: Included in `apps/web/ios` (Xcode / Capacitor ready)
+          files: SudsFlow-iQOO-Neo10-Android15.apk
