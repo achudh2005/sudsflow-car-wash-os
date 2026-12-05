@@ -8,3 +8,4 @@ export * from './schemas/employees.js';
 export * from './schemas/settings.js';
 export * from './schemas/operations.js';
 export * from './schemas/phase3.js';
+export * from './schemas/phase4.js';
