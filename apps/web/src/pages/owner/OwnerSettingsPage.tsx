@@ -1,0 +1,197 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiRequest, ApiClientError } from '../../lib/api';
+import { useAuthStore } from '../../stores/useAuthStore';
+import { useToastStore } from '../../stores/useToastStore';
+import { Badge, Button, Card, Input, Switch } from '../../components/carwash/ui';
+import { SoapSkeleton } from '../../components/carwash/WashLoaders';
+
+interface BusinessSettings {
+  businessName: string;
+  tagline: string | null;
+  phone: string;
+  whatsappNumber: string;
+  email: string | null;
+  addressLine1: string | null;
+  city: string;
+  district: string;
+  state: string;
+  pincode: string;
+  gstin: string | null;
+  upiId: string | null;
+  aboutStory: string | null;
+  holdToConfirmReady: boolean;
+  readyUndoDelaySeconds: number;
+}
+
+export function OwnerSettingsPage() {
+  const qc = useQueryClient();
+  const pushToast = useToastStore((s) => s.push);
+  const user = useAuthStore((s) => s.user);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => apiRequest<BusinessSettings>('/api/settings'),
+  });
+
+  const [businessName, setBusinessName] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [gstin, setGstin] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [aboutStory, setAboutStory] = useState('');
+  const [holdToConfirmReady, setHoldToConfirmReady] = useState(false);
+
+  const [totpSecret, setTotpSecret] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+
+  useEffect(() => {
+    if (data) {
+      setBusinessName(data.businessName ?? '');
+      setTagline(data.tagline ?? '');
+      setGstin(data.gstin ?? '');
+      setUpiId(data.upiId ?? '');
+      setAboutStory(data.aboutStory ?? '');
+      setHoldToConfirmReady(data.holdToConfirmReady ?? false);
+    }
+  }, [data]);
+
+  const updateMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiRequest('/api/settings', { method: 'PUT', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['settings'] });
+      qc.invalidateQueries({ queryKey: ['public-studio'] });
+      pushToast({ title: 'Settings saved', description: 'Changes are live across the studio.' });
+    },
+    onError: (err) => {
+      pushToast({
+        title: 'Save failed',
+        description: err instanceof ApiClientError ? err.message : 'Check your input',
+      });
+    },
+  });
+
+  const handleSave = (e: FormEvent) => {
+    e.preventDefault();
+    updateMutation.mutate({
+      businessName,
+      tagline,
+      gstin,
+      upiId,
+      aboutStory,
+      holdToConfirmReady,
+    });
+  };
+
+  const setup2fa = async () => {
+    const res = await apiRequest<{ secret: string; otpauthUrl: string }>('/api/auth/2fa/setup', {
+      method: 'POST',
+    });
+    setTotpSecret(res.secret);
+  };
+
+  const enable2fa = async () => {
+    try {
+      await apiRequest('/api/auth/2fa/enable', {
+        method: 'POST',
+        body: JSON.stringify({ code: totpCode }),
+      });
+      pushToast({ title: '2FA Enabled', description: 'Owner TOTP protection is now active.' });
+      setTotpSecret('');
+      setTotpCode('');
+    } catch (err) {
+      pushToast({
+        title: 'Invalid Code',
+        description: err instanceof ApiClientError ? err.message : 'Try again',
+      });
+    }
+  };
+
+  if (isLoading) {
+    return <SoapSkeleton className="h-64 rounded-2xl" />;
+  }
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight">Studio Settings</h1>
+        <p className="text-sm text-[var(--sf-text-muted)]">
+          Configure your business identity, GSTIN, UPI QR ID, About story, and Owner 2FA.
+        </p>
+      </div>
+
+      <Card>
+        <form onSubmit={handleSave} className="space-y-4">
+          <Input
+            label="Business Name"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
+            required
+          />
+          <Input label="Tagline" value={tagline} onChange={(e) => setTagline(e.target.value)} />
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Input label="GSTIN (Optional)" value={gstin} onChange={(e) => setGstin(e.target.value)} />
+            <Input label="Business UPI ID" value={upiId} onChange={(e) => setUpiId(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium">About the Car Wash (Public Website)</label>
+            <textarea
+              rows={4}
+              value={aboutStory}
+              onChange={(e) => setAboutStory(e.target.value)}
+              className="w-full p-3.5 rounded-xl bg-[var(--sf-surface-raised)] border border-[var(--sf-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--sf-accent)]"
+            />
+          </div>
+          <Switch
+            checked={holdToConfirmReady}
+            onChange={setHoldToConfirmReady}
+            label="Require 0.4s hold-to-confirm on Ready for Pickup button"
+          />
+          <Button type="submit" loading={updateMutation.isPending}>
+            Save Business Settings
+          </Button>
+        </form>
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-bold">Owner Two-Factor Authentication (TOTP)</h2>
+            <p className="text-xs text-[var(--sf-text-muted)]">
+              Protect owner financial & staff controls with an authenticator app.
+            </p>
+          </div>
+          <Badge variant={user?.totpEnabled ? 'mint' : 'gold'}>
+            {user?.totpEnabled ? 'Enabled' : 'Not Enabled'}
+          </Badge>
+        </div>
+
+        {!user?.totpEnabled && !totpSecret && (
+          <Button variant="secondary" size="sm" onClick={setup2fa}>
+            Setup Authenticator 2FA
+          </Button>
+        )}
+
+        {totpSecret && (
+          <div className="space-y-3 p-4 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)]">
+            <p className="text-xs text-[var(--sf-text-muted)]">
+              Add this secret key to Google Authenticator or Authy:
+            </p>
+            <code className="block font-mono text-sm font-bold tracking-wider select-all">
+              {totpSecret}
+            </code>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Enter 6-digit code"
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                maxLength={6}
+              />
+              <Button onClick={enable2fa}>Verify & Enable</Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

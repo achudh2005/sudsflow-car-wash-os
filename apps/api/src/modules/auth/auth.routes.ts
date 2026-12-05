@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
   changePasswordSchema,
@@ -25,7 +25,7 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-function setRefreshCookie(res: import('express').Response, token: string): void {
+function setRefreshCookie(res: Response, token: string): void {
   res.cookie(REFRESH_COOKIE_NAME, token, {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',
