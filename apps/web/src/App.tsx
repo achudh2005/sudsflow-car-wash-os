@@ -23,6 +23,9 @@ import { OwnerRemindersPage } from './pages/owner/OwnerRemindersPage';
 import { OwnerGrowthPage } from './pages/owner/OwnerGrowthPage';
 import { OwnerPeoplePage } from './pages/owner/OwnerPeoplePage';
 import { OwnerInventoryPage } from './pages/owner/OwnerInventoryPage';
+import { OwnerReportsPage } from './pages/owner/OwnerReportsPage';
+import { OwnerAssistantPage } from './pages/owner/OwnerAssistantPage';
+import { LoungeBoardPage } from './pages/public/LoungeBoardPage';
 import { OwnerAttendancePage } from './pages/owner/OwnerAttendancePage';
 import { OwnerEmployeesPage } from './pages/owner/OwnerEmployeesPage';
 import { OwnerSettingsPage } from './pages/owner/OwnerSettingsPage';
@@ -178,6 +181,30 @@ export function App() {
             element={
               <RequireAuth allowedRoles={['owner', 'manager']}>
                 <OwnerInventoryPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/reports"
+            element={
+              <RequireAuth allowedRoles={['owner']}>
+                <OwnerReportsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/assistant"
+            element={
+              <RequireAuth allowedRoles={['owner']}>
+                <OwnerAssistantPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/lounge"
+            element={
+              <RequireAuth>
+                <LoungeBoardPage />
               </RequireAuth>
             }
           />

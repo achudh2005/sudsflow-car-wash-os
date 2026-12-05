@@ -30,6 +30,9 @@ import { bookingsRouter } from './modules/bookings/bookings.routes.js';
 import { peopleRouter } from './modules/people/people.routes.js';
 import { inventoryRouter } from './modules/inventory/inventory.routes.js';
 import { complaintsRouter } from './modules/complaints/complaints.routes.js';
+import { reportsRouter } from './modules/reports/reports.routes.js';
+import { aiRouter } from './modules/ai/ai.routes.js';
+import { branchesRouter } from './modules/branches/branches.routes.js';
 import { sendSuccess } from './utils/response.js';
 import { authenticate, requirePermission } from './middleware/auth.js';
 import { PERMISSIONS } from '@sudsflow/shared';
@@ -98,6 +101,9 @@ export function createApp() {
   app.use('/api/people', peopleRouter);
   app.use('/api/inventory', inventoryRouter);
   app.use('/api/complaints', complaintsRouter);
+  app.use('/api/reports', reportsRouter);
+  app.use('/api/ai', aiRouter);
+  app.use('/api/branches', branchesRouter);
   app.use('/api', financeRouter);
 
   // Guarded financial/salary placeholder endpoints for Phase 1 RBAC verification

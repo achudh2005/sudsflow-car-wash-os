@@ -22,6 +22,8 @@ const OWNER_NAV = [
   { to: '/owner/growth', label: 'Growth & Loyalty', perm: PERMISSIONS.CUSTOMERS_READ },
   { to: '/owner/people', label: 'Performance & Salary', perm: PERMISSIONS.EMPLOYEES_READ },
   { to: '/owner/inventory', label: 'Inventory', perm: PERMISSIONS.INVENTORY_READ },
+  { to: '/owner/reports', label: 'Reports & Daily', perm: PERMISSIONS.FINANCE_REPORTS },
+  { to: '/owner/assistant', label: 'AI Assistant', perm: PERMISSIONS.AI_ASSISTANT },
   { to: '/owner/employees', label: 'Employees', perm: PERMISSIONS.EMPLOYEES_READ },
   { to: '/owner/attendance', label: 'Attendance', perm: PERMISSIONS.ATTENDANCE_MANAGE },
   { to: '/owner/audit', label: 'Audit Logs', perm: PERMISSIONS.AUDIT_READ },
