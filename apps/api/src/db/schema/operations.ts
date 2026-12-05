@@ -1,0 +1,259 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { branches, users } from './core';
+import { customers, vehicles } from './crm';
+import { employees } from './workforce';
+
+export const servicePackages = pgTable(
+  'service_packages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    slug: varchar('slug', { length: 80 }).notNull(),
+    description: text('description').notNull(),
+    includedServices: jsonb('included_services').$type<string[]>().default([]).notNull(),
+    estimatedMinutes: integer('estimated_minutes').default(45).notNull(),
+    basePricePaise: integer('base_price_paise').notNull(),
+    promoPricePaise: integer('promo_price_paise'),
+    sortOrder: integer('sort_order').default(0).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    isFeatured: boolean('is_featured').default(false).notNull(),
+    version: integer('version').default(1).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('service_packages_branch_slug_idx').on(t.branchId, t.slug)],
+);
+
+export const packagePricesByCategory = pgTable(
+  'package_prices_by_category',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    packageId: uuid('package_id')
+      .notNull()
+      .references(() => servicePackages.id, { onDelete: 'cascade' }),
+    vehicleCategory: varchar('vehicle_category', { length: 24 }).notNull(),
+    pricePaise: integer('price_paise').notNull(),
+    version: integer('version').default(1).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('pkg_cat_price_idx').on(t.packageId, t.vehicleCategory)],
+);
+
+export const serviceAddons = pgTable(
+  'service_addons',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    description: text('description'),
+    pricePaise: integer('price_paise').notNull(),
+    estimatedMinutes: integer('estimated_minutes').default(15).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('service_addons_branch_idx').on(t.branchId)],
+);
+
+export const serviceOrders = pgTable(
+  'service_orders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    orderNumber: varchar('order_number', { length: 32 }).notNull(),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'restrict' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'restrict' }),
+    packageId: uuid('package_id')
+      .notNull()
+      .references(() => servicePackages.id, { onDelete: 'restrict' }),
+    addonIds: jsonb('addon_ids').$type<string[]>().default([]).notNull(),
+    status: varchar('status', { length: 32 }).default('received').notNull(),
+    bayNumber: varchar('bay_number', { length: 16 }),
+    keyTagNumber: varchar('key_tag_number', { length: 24 }),
+    specialInstructions: text('special_instructions'),
+    damageNotes: jsonb('damage_notes')
+      .$type<Array<{ zone: string; note: string }>>()
+      .default([])
+      .notNull(),
+    valuablesChecklist: jsonb('valuables_checklist').$type<string[]>().default([]).notNull(),
+    estimatedReadyAt: timestamp('estimated_ready_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    statusToken: varchar('status_token', { length: 64 }).notNull().unique(),
+    statusTokenExpiresAt: timestamp('status_token_expires_at', { withTimezone: true }),
+    subtotalPaise: integer('subtotal_paise').default(0).notNull(),
+    discountPaise: integer('discount_paise').default(0).notNull(),
+    taxPaise: integer('tax_paise').default(0).notNull(),
+    totalPaise: integer('total_paise').default(0).notNull(),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('service_orders_branch_num_idx').on(t.branchId, t.orderNumber),
+    index('service_orders_status_created_idx').on(t.branchId, t.status, t.createdAt),
+    index('service_orders_customer_idx').on(t.customerId),
+  ],
+);
+
+export const jobAssignments = pgTable(
+  'job_assignments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => employees.id, { onDelete: 'cascade' }),
+    roleInJob: varchar('role_in_job', { length: 40 }).default('washer').notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    assignedAt: timestamp('assigned_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('job_assignments_order_emp_idx').on(t.orderId, t.employeeId)],
+);
+
+export const jobTasks = pgTable(
+  'job_tasks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    employeeId: uuid('employee_id').references(() => employees.id, { onDelete: 'set null' }),
+    taskName: varchar('task_name', { length: 80 }).notNull(),
+    status: varchar('status', { length: 24 }).default('pending').notNull(),
+    reworkCount: integer('rework_count').default(0).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('job_tasks_order_idx').on(t.orderId)],
+);
+
+export const jobStatusHistory = pgTable(
+  'job_status_history',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    previousStatus: varchar('previous_status', { length: 32 }),
+    newStatus: varchar('new_status', { length: 32 }).notNull(),
+    changedByUserId: uuid('changed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    remarks: text('remarks'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('job_status_history_order_idx').on(t.orderId, t.createdAt)],
+);
+
+export const vehiclePhotos = pgTable(
+  'vehicle_photos',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    stage: varchar('stage', { length: 24 }).notNull(),
+    storageKey: text('storage_key').notNull(),
+    thumbnailKey: text('thumbnail_key'),
+    caption: varchar('caption', { length: 160 }),
+    uploadedByUserId: uuid('uploaded_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('vehicle_photos_order_idx').on(t.orderId)],
+);
+
+export const qualityChecklistItems = pgTable(
+  'quality_checklist_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    label: varchar('label', { length: 120 }).notNull(),
+    sortOrder: integer('sort_order').default(0).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('qc_items_branch_idx').on(t.branchId)],
+);
+
+export const qualityInspections = pgTable(
+  'quality_inspections',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    inspectorUserId: uuid('inspector_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    passed: boolean('passed').notNull(),
+    results: jsonb('results')
+      .$type<Array<{ itemId: string; label: string; ok: boolean }>>()
+      .notNull(),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('quality_inspections_order_idx').on(t.orderId)],
+);
+
+export const outboxEvents = pgTable(
+  'outbox_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    idempotencyKey: varchar('idempotency_key', { length: 120 }).notNull().unique(),
+    eventType: varchar('event_type', { length: 64 }).notNull(),
+    payload: jsonb('payload').notNull(),
+    status: varchar('status', { length: 24 }).default('processed').notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('outbox_events_branch_idx').on(t.branchId)],
+);

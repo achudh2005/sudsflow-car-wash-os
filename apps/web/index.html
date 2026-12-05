@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>SudsFlow — Car Wash Business OS | ABC Car Wash Pala</title>
+    <meta
+      name="description"
+      content="Your car's ready. Without the phone call. Studio-grade car wash & detailing in Pala, Kottayam, Kerala with instant WhatsApp Ready-for-Pickup alerts."
+    />
+    <meta property="og:title" content="SudsFlow — Your car's ready. Without the phone call." />
+    <meta
+      property="og:description"
+      content="Commercial-grade Car Wash Business OS with instant WhatsApp notifications, live bay tracking, and digital GST invoicing."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#061A2E" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('sudsflow-theme') || 'system';
+          var outdoor = localStorage.getItem('sudsflow-outdoor') === 'true';
+          var isDark =
+            stored === 'dark' ||
+            (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (outdoor) {
+            root.setAttribute('data-theme', 'outdoor');
+          } else {
+            root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          }
+          if (isDark && !outdoor) root.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="antialiased selection:bg-cyan-400/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
