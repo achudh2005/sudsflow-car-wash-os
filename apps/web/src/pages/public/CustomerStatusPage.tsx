@@ -1,0 +1,281 @@
+import { useState, type FormEvent } from 'react';
+import { useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import {
+  ORDER_STATUS,
+  ORDER_STATUS_LABELS,
+  formatINRFromPaise,
+  type OrderStatus,
+} from '@sudsflow/shared';
+import { apiRequest } from '../../lib/api';
+import { useToastStore } from '../../stores/useToastStore';
+import { Badge, Button, Card, ErrorState } from '../../components/carwash/ui';
+import { SparkleGleamIcon, WashTunnelIcon } from '../../components/carwash/CarWashIcons';
+import { BubbleStreamProgress, SoapSkeleton } from '../../components/carwash/WashLoaders';
+
+interface CustomerStatusData {
+  orderNumber: string;
+  status: OrderStatus;
+  bayNumber: string | null;
+  customerFirstName: string;
+  preferredLanguage: 'en' | 'ml';
+  totalVisits: number;
+  plateFormatted: string;
+  vehicleBrand: string;
+  vehicleModel: string;
+  packageName: string;
+  totalPaise: number;
+  paidPaise: number;
+  duePaise: number;
+  invoiceNumber: string | null;
+  upiUri: string | null;
+  business: {
+    businessName: string;
+    phone: string;
+    whatsappNumber: string;
+    googleReviewUrl: string | null;
+  } | null;
+  history: Array<{ newStatus: string; remarks: string | null; createdAt: string }>;
+  feedbackSubmitted: boolean;
+}
+
+const ML_STATUS: Record<string, string> = {
+  received: 'വാഹനം സ്വീകരിച്ചു',
+  waiting: 'കാത്തിരിക്കുന്നു',
+  washing_started: 'വാഷിംഗ് ആരംഭിച്ചു',
+  exterior_cleaning: 'പുറം വൃത്തിയാക്കൽ',
+  interior_cleaning: 'ഉൾഭാഗം വൃത്തിയാക്കൽ',
+  washing_completed: 'വാഷിംഗ് പൂർത്തിയായി',
+  quality_check: 'ഗുണനിലവാര പരിശോധന',
+  ready_for_pickup: 'പിക്കപ്പിനായി തയ്യാറാണ്',
+  delivered: 'കൈമാറി',
+};
+
+function progressForStatus(status: OrderStatus): number {
+  const map: Record<string, number> = {
+    received: 15,
+    waiting: 25,
+    washing_started: 45,
+    exterior_cleaning: 55,
+    interior_cleaning: 68,
+    washing_completed: 78,
+    quality_check: 88,
+    ready_for_pickup: 96,
+    delivered: 100,
+  };
+  return map[status] ?? 20;
+}
+
+export function CustomerStatusPage() {
+  const { token } = useParams<{ token: string }>();
+  const qc = useQueryClient();
+  const pushToast = useToastStore((s) => s.push);
+  const [lang, setLang] = useState<'en' | 'ml'>('en');
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [googleUrl, setGoogleUrl] = useState<string | null>(null);
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['customer-status', token],
+    queryFn: () => apiRequest<CustomerStatusData>(`/api/public/status/${token}`),
+    refetchInterval: 15_000,
+  });
+
+  const feedbackMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ routedToGoogle: boolean; googleReviewUrl: string | null }>(
+        `/api/public/status/${token}/feedback`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ overallRating: rating, comment }),
+        },
+      ),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['customer-status', token] });
+      if (res.routedToGoogle && res.googleReviewUrl) {
+        setGoogleUrl(res.googleReviewUrl);
+      }
+      pushToast({
+        title: lang === 'ml' ? 'പ്രതികരണത്തിന് നന്ദി!' : 'Thank you for your feedback!',
+      });
+    },
+  });
+
+  const handleFeedback = (e: FormEvent) => {
+    e.preventDefault();
+    feedbackMutation.mutate();
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen p-4 max-w-lg mx-auto space-y-4">
+        <SoapSkeleton className="h-40 rounded-3xl" />
+        <SoapSkeleton className="h-32 rounded-3xl" />
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="min-h-screen p-4 flex items-center justify-center">
+        <ErrorState message="Status link is invalid or expired." onRetry={() => refetch()} />
+      </div>
+    );
+  }
+
+  const isReady = data.status === ORDER_STATUS.READY_FOR_PICKUP;
+  const statusText =
+    lang === 'ml'
+      ? ML_STATUS[data.status] ?? ORDER_STATUS_LABELS[data.status]
+      : ORDER_STATUS_LABELS[data.status];
+
+  return (
+    <div className="min-h-screen bg-[var(--sf-surface)] py-6 px-4">
+      <div className="max-w-lg mx-auto space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <WashTunnelIcon size={22} className="text-[var(--sf-accent)]" />
+            <span className="font-extrabold text-sm">
+              {data.business?.businessName ?? 'SudsFlow Studio'}
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setLang(lang === 'en' ? 'ml' : 'en')}
+          >
+            {lang === 'en' ? 'മലയാളം' : 'English'}
+          </Button>
+        </div>
+
+        <Card className="space-y-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                {lang === 'ml'
+                  ? `നമസ്കാരം ${data.customerFirstName}`
+                  : `Hello ${data.customerFirstName}`}
+              </p>
+              <h1 className="font-mono text-2xl font-extrabold">{data.plateFormatted}</h1>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                {data.vehicleBrand} {data.vehicleModel} · {data.packageName}
+              </p>
+            </div>
+            <Badge variant={isReady ? 'mint' : 'aqua'}>{statusText}</Badge>
+          </div>
+
+          <motion.div
+            animate={isReady ? { scale: [1, 1.02, 1] } : undefined}
+            transition={{ duration: 1.8, repeat: Infinity }}
+            className="p-4 rounded-2xl bg-[#061A2E] text-white flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <SparkleGleamIcon size={26} className="text-cyan-300" />
+              <div>
+                <div className="font-bold text-sm">{statusText}</div>
+                <div className="text-xs text-cyan-200/70">
+                  {data.bayNumber ?? 'Studio Bay'} · {data.orderNumber}
+                </div>
+              </div>
+            </div>
+            <span className="font-mono text-lg font-extrabold text-cyan-300">
+              {progressForStatus(data.status)}%
+            </span>
+          </motion.div>
+
+          <BubbleStreamProgress progress={progressForStatus(data.status)} />
+        </Card>
+
+        {/* Bill & UPI Payment */}
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-sm">
+              {lang === 'ml' ? 'ബിൽ & പേയ്‌മെന്റ്' : 'Bill & Payment'}
+            </h2>
+            {data.invoiceNumber && <Badge>{data.invoiceNumber}</Badge>}
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-[var(--sf-text-muted)]">Total</span>
+            <span className="font-bold tabular-nums">{formatINRFromPaise(data.totalPaise)}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-[var(--sf-text-muted)]">Balance Due</span>
+            <span className="font-extrabold tabular-nums text-[var(--sf-accent)]">
+              {formatINRFromPaise(data.duePaise)}
+            </span>
+          </div>
+          {data.upiUri && data.duePaise > 0 && (
+            <a href={data.upiUri} className="block pt-1">
+              <Button className="w-full" variant="gold">
+                {lang === 'ml'
+                  ? `UPI വഴി ${formatINRFromPaise(data.duePaise)} അടയ്ക്കുക`
+                  : `Pay ${formatINRFromPaise(data.duePaise)} via UPI`}
+              </Button>
+            </a>
+          )}
+        </Card>
+
+        {/* Feedback & Google Review Routing */}
+        {!data.feedbackSubmitted ? (
+          <Card>
+            <form onSubmit={handleFeedback} className="space-y-3">
+              <h2 className="font-bold text-sm">
+                {lang === 'ml' ? 'നിങ്ങളുടെ അനുഭവം എങ്ങനെയുണ്ടായിരുന്നു?' : 'Rate Your Wash'}
+              </h2>
+              <div className="flex gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRating(star)}
+                    className={`flex-1 min-h-[48px] rounded-xl border text-lg cursor-pointer ${
+                      star <= rating
+                        ? 'bg-amber-400/20 border-amber-400 text-amber-500'
+                        : 'border-[var(--sf-border)]'
+                    }`}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder={lang === 'ml' ? 'അഭിപ്രായം രേഖപ്പെടുത്തുക...' : 'Share quick feedback...'}
+                className="w-full p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] text-sm"
+              />
+              <Button type="submit" size="sm" loading={feedbackMutation.isPending} className="w-full">
+                Submit Feedback
+              </Button>
+            </form>
+          </Card>
+        ) : (
+          <Card className="text-center space-y-2">
+            <p className="text-sm font-semibold text-[var(--sf-mint)]">
+              ✓ Feedback received. Thank you!
+            </p>
+            {googleUrl && (
+              <a href={googleUrl} target="_blank" rel="noreferrer">
+                <Button size="sm" variant="gold">
+                  Share on Google Reviews →
+                </Button>
+              </a>
+            )}
+          </Card>
+        )}
+
+        {data.business?.phone && (
+          <div className="flex gap-3">
+            <a href={`tel:${data.business.phone}`} className="flex-1">
+              <Button variant="secondary" className="w-full">
+                Call Studio
+              </Button>
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

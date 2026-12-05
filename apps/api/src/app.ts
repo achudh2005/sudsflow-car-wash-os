@@ -21,6 +21,9 @@ import { ordersRouter } from './modules/orders/orders.routes.js';
 import { attendanceRouter } from './modules/attendance/attendance.routes.js';
 import { syncRouter } from './modules/sync/sync.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
+import { whatsappRouter } from './modules/messaging/messaging.routes.js';
+import { financeRouter } from './modules/finance/finance.routes.js';
+import { customerStatusRouter } from './modules/public/status.routes.js';
 import { sendSuccess } from './utils/response.js';
 import { authenticate, requirePermission } from './middleware/auth.js';
 import { PERMISSIONS } from '@sudsflow/shared';
@@ -70,6 +73,7 @@ export function createApp() {
   });
 
   app.use('/api/public', publicRouter);
+  app.use('/api/public', customerStatusRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/employees', employeesRouter);
   app.use('/api/settings', settingsRouter);
@@ -81,6 +85,8 @@ export function createApp() {
   app.use('/api/attendance', attendanceRouter);
   app.use('/api/sync', syncRouter);
   app.use('/api/notifications', notificationsRouter);
+  app.use('/api/whatsapp', whatsappRouter);
+  app.use('/api', financeRouter);
 
   // Guarded financial/salary placeholder endpoints for Phase 1 RBAC verification
   app.get(

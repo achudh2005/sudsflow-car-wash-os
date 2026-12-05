@@ -1,0 +1,186 @@
+import { Router } from 'express';
+import { desc, eq } from 'drizzle-orm';
+import { buildUpiUri, submitFeedbackSchema } from '@sudsflow/shared';
+import { getDb } from '../../db/index.js';
+import {
+  businessSettings,
+  complaints,
+  customers,
+  feedback,
+  invoices,
+  jobStatusHistory,
+  serviceOrders,
+  servicePackages,
+  vehicles,
+} from '../../db/schema/index.js';
+import { validateBody } from '../../middleware/validate.js';
+import { Errors } from '../../utils/errors.js';
+import { sendSuccess } from '../../utils/response.js';
+import { notificationsService } from '../notifications/notifications.service.js';
+
+export const customerStatusRouter = Router();
+
+customerStatusRouter.get('/status/:token', async (req, res, next) => {
+  try {
+    const db = getDb();
+    const token = String(req.params.token);
+
+    const [row] = await db
+      .select({
+        order: serviceOrders,
+        customerFirstName: customers.fullName,
+        preferredLanguage: customers.preferredLanguage,
+        totalVisits: customers.totalVisits,
+        plateFormatted: vehicles.plateFormatted,
+        vehicleBrand: vehicles.brand,
+        vehicleModel: vehicles.model,
+        vehicleCategory: vehicles.category,
+        packageName: servicePackages.name,
+      })
+      .from(serviceOrders)
+      .innerJoin(customers, eq(serviceOrders.customerId, customers.id))
+      .innerJoin(vehicles, eq(serviceOrders.vehicleId, vehicles.id))
+      .innerJoin(servicePackages, eq(serviceOrders.packageId, servicePackages.id))
+      .where(eq(serviceOrders.statusToken, token))
+      .limit(1);
+
+    if (!row) throw Errors.notFound('Status link');
+    if (row.order.statusTokenExpiresAt && row.order.statusTokenExpiresAt < new Date()) {
+      throw Errors.validation('This status link has expired');
+    }
+
+    const history = await db
+      .select({
+        newStatus: jobStatusHistory.newStatus,
+        remarks: jobStatusHistory.remarks,
+        createdAt: jobStatusHistory.createdAt,
+      })
+      .from(jobStatusHistory)
+      .where(eq(jobStatusHistory.orderId, row.order.id))
+      .orderBy(desc(jobStatusHistory.createdAt));
+
+    const [invoice] = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.orderId, row.order.id))
+      .limit(1);
+
+    const [settings] = await db
+      .select({
+        businessName: businessSettings.businessName,
+        phone: businessSettings.phone,
+        whatsappNumber: businessSettings.whatsappNumber,
+        upiId: businessSettings.upiId,
+        googleReviewUrl: businessSettings.googleReviewUrl,
+      })
+      .from(businessSettings)
+      .where(eq(businessSettings.branchId, row.order.branchId))
+      .limit(1);
+
+    const [existingFeedback] = await db
+      .select()
+      .from(feedback)
+      .where(eq(feedback.orderId, row.order.id))
+      .limit(1);
+
+    const totalPaise = invoice?.totalPaise ?? row.order.totalPaise;
+    const paidPaise = invoice?.paidPaise ?? 0;
+    const duePaise = Math.max(0, totalPaise - paidPaise);
+    const upiUri =
+      settings?.upiId && duePaise > 0
+        ? buildUpiUri({
+            upiId: settings.upiId,
+            payeeName: settings.businessName,
+            amountPaise: duePaise,
+            transactionNote: invoice?.invoiceNumber ?? row.order.orderNumber,
+          })
+        : null;
+
+    // Only expose non-sensitive customer-first-name & vehicle info for this order
+    sendSuccess(res, {
+      orderNumber: row.order.orderNumber,
+      status: row.order.status,
+      bayNumber: row.order.bayNumber,
+      estimatedReadyAt: row.order.estimatedReadyAt,
+      customerFirstName: row.customerFirstName.split(' ')[0],
+      preferredLanguage: row.preferredLanguage,
+      totalVisits: row.totalVisits,
+      plateFormatted: row.plateFormatted,
+      vehicleBrand: row.vehicleBrand,
+      vehicleModel: row.vehicleModel,
+      vehicleCategory: row.vehicleCategory,
+      packageName: row.packageName,
+      totalPaise,
+      paidPaise,
+      duePaise,
+      invoiceNumber: invoice?.invoiceNumber ?? null,
+      upiUri,
+      business: settings,
+      history,
+      feedbackSubmitted: Boolean(existingFeedback),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerStatusRouter.post(
+  '/status/:token/feedback',
+  validateBody(submitFeedbackSchema),
+  async (req, res, next) => {
+    try {
+      const db = getDb();
+      const token = String(req.params.token);
+      const [order] = await db
+        .select()
+        .from(serviceOrders)
+        .where(eq(serviceOrders.statusToken, token))
+        .limit(1);
+      if (!order) throw Errors.notFound('Order');
+
+      const routedToGoogle = req.body.overallRating >= 4;
+      const [fb] = await db
+        .insert(feedback)
+        .values({
+          branchId: order.branchId,
+          orderId: order.id,
+          customerId: order.customerId,
+          overallRating: req.body.overallRating,
+          cleaningRating: req.body.cleaningRating ?? null,
+          staffRating: req.body.staffRating ?? null,
+          comment: req.body.comment ?? null,
+          routedToGoogle,
+        })
+        .returning();
+
+      if (!routedToGoogle) {
+        await db.insert(complaints).values({
+          branchId: order.branchId,
+          feedbackId: fb!.id,
+          customerId: order.customerId,
+          summary: req.body.comment || `Low rating (${req.body.overallRating}/5) on ${order.orderNumber}`,
+        });
+        await notificationsService.notifyOwners(order.branchId, {
+          type: 'low_rating_alert',
+          title: `Low Rating Alert (${req.body.overallRating}/5)`,
+          body: `Order ${order.orderNumber} needs follow-up`,
+          metadata: { orderId: order.id, feedbackId: fb!.id },
+        });
+      }
+
+      const [settings] = await db
+        .select({ googleReviewUrl: businessSettings.googleReviewUrl })
+        .from(businessSettings)
+        .where(eq(businessSettings.branchId, order.branchId))
+        .limit(1);
+
+      sendSuccess(res, {
+        feedback: fb!,
+        routedToGoogle,
+        googleReviewUrl: routedToGoogle ? settings?.googleReviewUrl ?? null : null,
+      }, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);

@@ -6,6 +6,7 @@ import { apiRequest, ApiClientError } from '../../lib/api';
 import { enqueueOutboxEvent } from '../../lib/outbox';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card, EmptyState, ErrorState, Input } from '../../components/carwash/ui';
+import { ReadyForPickupButton } from '../../components/carwash/ReadyForPickupButton';
 import { SoapSkeleton } from '../../components/carwash/WashLoaders';
 
 interface OrderRow {
@@ -172,14 +173,20 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
                     </Link>
                   )}
                   {order.status === ORDER_STATUS.READY_FOR_PICKUP && (
-                    <Button
-                      size="staff"
-                      variant="primary"
-                      onClick={() => deliverMutation.mutate(order.id)}
-                      className="flex-1"
-                    >
-                      Record Delivery
-                    </Button>
+                    <>
+                      <ReadyForPickupButton
+                        orderId={order.id}
+                        plateFormatted={order.plateFormatted}
+                      />
+                      <Button
+                        size="staff"
+                        variant="secondary"
+                        onClick={() => deliverMutation.mutate(order.id)}
+                        className="flex-1"
+                      >
+                        Record Delivery
+                      </Button>
+                    </>
                   )}
                 </div>
               </Card>
