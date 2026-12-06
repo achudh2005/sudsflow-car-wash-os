@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiRequest, ApiClientError } from '../../lib/api';
+import { triggerHapticImpact } from '../../lib/native';
 import { useToastStore } from '../../stores/useToastStore';
 import { Button } from './ui';
 import { SparkleGleamIcon } from './CarWashIcons';
@@ -32,7 +33,7 @@ export function ReadyForPickupButton({
     setSending(true);
     setFailed(false);
     try {
-      if (navigator.vibrate) navigator.vibrate(40);
+      await triggerHapticImpact();
       await apiRequest(`/api/whatsapp/ready/${orderId}`, {
         method: 'POST',
         headers: { 'Idempotency-Key': `ready_${orderId}` },

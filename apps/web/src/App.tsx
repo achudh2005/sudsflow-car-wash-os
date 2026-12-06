@@ -1,14 +1,17 @@
 import { useEffect, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from './stores/useAuthStore';
 import { useThemeStore } from './stores/useThemeStore';
+import { initNativeShell } from './lib/native';
+import { flushOutbox } from './lib/outbox';
 import { LaunchWashLoader, WaterLevelRouteBar, WheelDropletsLoader } from './components/carwash/WashLoaders';
 import { ToastViewport } from './components/carwash/ui';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { AppShell } from './components/layout/AppShell';
 import { HomePage } from './pages/public/HomePage';
 import { AboutPage } from './pages/public/AboutPage';
+import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage';
 import { CustomerStatusPage } from './pages/public/CustomerStatusPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -79,6 +82,34 @@ function RouteBarObserver() {
   return <WaterLevelRouteBar active={false} key={location.pathname} />;
 }
 
+function NativeLifecycleBridge() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    void initNativeShell({
+      onResume: () => {
+        void qc.invalidateQueries();
+        void flushOutbox().catch(() => {});
+      },
+      onDeepLink: (path) => {
+        navigate(path);
+      },
+      onNetworkOnline: () => {
+        void flushOutbox()
+          .then(() => qc.invalidateQueries({ queryKey: ['orders'] }))
+          .catch(() => {});
+      },
+    }).then((fn) => {
+      cleanup = fn;
+    });
+    return () => cleanup?.();
+  }, [navigate, qc]);
+
+  return null;
+}
+
 export function App() {
   const refreshSession = useAuthStore((s) => s.refreshSession);
   const applyToDom = useThemeStore((s) => s.applyToDom);
@@ -93,12 +124,14 @@ export function App() {
       <BrowserRouter>
         <LaunchWashLoader />
         <RouteBarObserver />
+        <NativeLifecycleBridge />
         <CommandPalette />
         <ToastViewport />
 
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/status/:token" element={<CustomerStatusPage />} />
           <Route path="/design" element={<DesignSystemPage />} />
           <Route path="/login" element={<LoginPage />} />

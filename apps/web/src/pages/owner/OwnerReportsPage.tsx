@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { formatINRFromPaise, type AccountingSummary } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
+import { shareOrDownloadTextFile } from '../../lib/native';
 import { Badge, Button, Card } from '../../components/carwash/ui';
 
 interface AnalyticsData {
@@ -61,13 +62,12 @@ export function OwnerReportsPage() {
       ]),
     ];
     const csv = rows.map((r) => r.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sudsflow-report-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void shareOrDownloadTextFile({
+      filename: `sudsflow-report-${new Date().toISOString().slice(0, 10)}.csv`,
+      content: csv,
+      mimeType: 'text/csv',
+      title: 'SudsFlow Business Report',
+    });
   };
 
   return (
