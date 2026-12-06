@@ -1,17 +1,23 @@
-name: Build & Release Android APK (iQOO Neo 10+ / Android 15)
+name: Build & Release Android APK + AAB (Signed Release)
 
 on:
   push:
     tags:
       - 'v*-android*'
       - 'v1.*'
+      - 'mobile-*'
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.0.2)'
+        required: false
+        default: '1.0.2'
 
 permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,30 +36,72 @@ jobs:
         run: npm ci
 
       - name: Build shared & web bundle
+        env:
+          VITE_API_URL: ${{ secrets.PRODUCTION_API_URL }}
+          VITE_WS_URL: ${{ secrets.PRODUCTION_WS_URL }}
         run: npm run build --workspace=@sudsflow/shared && npm run build --workspace=@sudsflow/web
 
       - name: Sync Capacitor Android
         working-directory: apps/web
         run: npx cap sync android
 
-      - name: Build Android APK (arm64-v8a / Android 15 targetSdk 35)
+      - name: Decode Android release keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/sudsflow-release.jks"
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build signed Android Release APK & AAB
+        if: steps.keystore.outputs.has_keystore == 'true'
+        working-directory: apps/web/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/sudsflow-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          VERSION_NAME="${{ inputs.version_name || github.ref_name || '1.0.2' }}"
+          VERSION_NAME="${VERSION_NAME#v}"
+          ./gradlew assembleRelease bundleRelease -PversionCode="${{ github.run_number }}" -PversionName="$VERSION_NAME"
+
+      - name: Build fallback unsigned/debug APK when keystore secret is absent
+        if: steps.keystore.outputs.has_keystore != 'true'
         working-directory: apps/web/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Prepare APK artifact
+      - name: Prepare release artifacts
         run: |
-          cp apps/web/android/app/build/outputs/apk/debug/app-debug.apk SudsFlow-iQOO-Neo10-Android15.apk
+          mkdir -p release-artifacts
+          if [ "${{ steps.keystore.outputs.has_keystore }}" = "true" ]; then
+            cp apps/web/android/app/build/outputs/apk/release/app-release.apk release-artifacts/SudsFlow-Android-Release.apk
+            cp apps/web/android/app/build/outputs/bundle/release/app-release.aab release-artifacts/SudsFlow-Android-Release.aab
+          else
+            cp apps/web/android/app/build/outputs/apk/debug/app-debug.apk release-artifacts/SudsFlow-Android-Debug.apk
+          fi
 
-      - name: Upload APK to GitHub Release
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sudsflow-android-build
+          path: release-artifacts/*
+
+      - name: Upload APK & AAB to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.1-android' }}
-          name: SudsFlow Android APK (iQOO Neo 10 & Android 15+)
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.2-android' }}
+          name: SudsFlow Android Release (${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.2-android' }})
           body: |
-            ### SudsFlow: Car Wash Business OS — Mobile APK
-            - **Optimized for**: iQOO Neo 10 & above (Snapdragon `arm64-v8a`, Android 15 / SDK 35, 144Hz AMOLED, edge-to-edge safe areas)
-            - **Minimum Android**: Android 8.0 (API 26)+
-            - **iOS Project**: Included in `apps/web/ios` (Xcode / Capacitor ready)
-          files: SudsFlow-iQOO-Neo10-Android15.apk
+            ### SudsFlow: Car Wash Business OS — Android Release
+            - **Signed Release APK** (`SudsFlow-Android-Release.apk`): Direct install on Android 8.0+ (API 26–35, including iQOO Neo 10 & Android 15).
+            - **Signed Play Store Bundle** (`SudsFlow-Android-Release.aab`): Ready for Google Play Console upload.
+          files: release-artifacts/*

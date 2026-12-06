@@ -33,3 +33,20 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Mobile signing & native build artifacts (NEVER commit secrets)
+*.jks
+*.keystore
+keystore.properties
+keystore-backup.txt
+*.p12
+*.mobileprovision
+*.p8
+*.apk
+*.aab
+*.ipa
+google-services.json
+GoogleService-Info.plist
+apps/web/android/app/build/
+apps/web/android/.gradle/
+apps/web/ios/App/build/
