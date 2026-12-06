@@ -18,6 +18,10 @@
     "db:generate": "npm run db:generate --workspace=@sudsflow/api",
     "db:migrate": "npm run db:migrate --workspace=@sudsflow/api",
     "db:seed": "npm run db:seed --workspace=@sudsflow/api",
+    "mobile:sync": "npm run build --workspace=@sudsflow/shared && npm run build --workspace=@sudsflow/web && npm run cap:sync --workspace=@sudsflow/web",
+    "mobile:android": "npm run cap:android --workspace=@sudsflow/web",
+    "mobile:ios": "npm run cap:ios --workspace=@sudsflow/web",
+    "mobile:build:all": "npm run mobile:sync && npm run build --workspace=@sudsflow/api",
     "prepare": "husky"
   },
   "devDependencies": {

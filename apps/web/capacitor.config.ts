@@ -1,5 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+const isDev = process.env.VITE_APP_ENV === 'development';
+
 const config: CapacitorConfig = {
   appId: 'in.sudsflow.app',
   appName: 'SudsFlow',
@@ -9,10 +11,22 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     cleartext: true,
   },
+  plugins: {
+    SplashScreen: {
+      launchShowDuration: 1200,
+      backgroundColor: '#04101D',
+      showSpinner: false,
+      androidScaleType: 'CENTER_CROP',
+    },
+    StatusBar: {
+      style: 'DARK',
+      backgroundColor: '#061A2E',
+    },
+  },
   android: {
     allowMixedContent: true,
     captureInput: true,
-    webContentsDebuggingEnabled: false,
+    webContentsDebuggingEnabled: isDev,
   },
   ios: {
     contentInset: 'automatic',
