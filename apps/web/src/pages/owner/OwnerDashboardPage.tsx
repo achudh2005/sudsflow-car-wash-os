@@ -72,7 +72,7 @@ export function OwnerDashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" data-testid="owner-kpi-grid">
         {stats.map((st) => (
           <Card key={st.label} className="p-4">
             <p className="text-xs font-medium text-[var(--sf-text-muted)]">{st.label}</p>

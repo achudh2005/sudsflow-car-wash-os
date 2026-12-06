@@ -103,9 +103,10 @@ export function LoginPage() {
         </div>
 
         <Card>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" data-testid="login-form">
             <Input
               label="Email or Mobile Number"
+              data-testid="login-identifier"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder="owner@sudsflow.in or +919847000001"
@@ -114,6 +115,7 @@ export function LoginPage() {
             <Input
               label="Password"
               type="password"
+              data-testid="login-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -137,7 +139,7 @@ export function LoginPage() {
               </p>
             )}
 
-            <Button type="submit" loading={loading} className="w-full">
+            <Button type="submit" loading={loading} className="w-full" data-testid="login-submit">
               Sign In to Studio
             </Button>
 

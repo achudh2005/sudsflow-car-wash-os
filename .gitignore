@@ -18,6 +18,7 @@ build/
 # Local DB / storage
 .pglite/
 uploads/
+design-references/
 coverage/
 playwright-report/
 test-results/

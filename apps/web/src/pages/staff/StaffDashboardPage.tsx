@@ -43,7 +43,7 @@ export function StaffDashboardPage() {
         </div>
       </div>
 
-      <Link to="/staff/register" className="block">
+      <Link to="/staff/register" className="block" data-testid="staff-quick-checkin-cta">
         <Button size="staff" className="w-full shadow-lg">
           <SparkleGleamIcon size={22} />
           Quick Vehicle Check-In

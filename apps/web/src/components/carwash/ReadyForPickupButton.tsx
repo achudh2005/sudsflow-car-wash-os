@@ -103,6 +103,7 @@ export function ReadyForPickupButton({
       loading={sending}
       onClick={handleClick}
       className="flex-1"
+      data-testid="ready-for-pickup-btn"
     >
       <SparkleGleamIcon size={20} />
       {failed ? 'Retry WhatsApp Ready' : 'Notify Ready on WhatsApp'}
