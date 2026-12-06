@@ -1,0 +1,59 @@
+name: Build & Release iOS IPA (Capacitor / Xcode)
+
+on:
+  push:
+    tags:
+      - 'v*-ios*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared & web bundle
+        run: npm run build --workspace=@sudsflow/shared && npm run build --workspace=@sudsflow/web
+
+      - name: Sync Capacitor iOS
+        working-directory: apps/web
+        run: npx cap sync ios
+
+      - name: Build unsigned iOS IPA (Xcode)
+        working-directory: apps/web/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj \
+            -scheme App \
+            -sdk iphoneos \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -r "$GITHUB_WORKSPACE/SudsFlow-iOS-Unsigned.ipa" Payload
+
+      - name: Upload iOS IPA to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.3-ios' }}
+          name: SudsFlow iOS Build (IPA + PWA Ready)
+          body: |
+            ### SudsFlow for Apple iOS (iPhone / iPad)
+            - **Option 1 (Recommended — Zero Signing Needed)**: Open the web app in **Safari** on iPhone → tap **Share** → **Add to Home Screen** to install as a full-screen standalone iOS app.
+            - **Option 2 (Native iOS IPA)**: `SudsFlow-iOS-Unsigned.ipa` is attached for sideloading via AltStore / Sideloadly or re-signing with your Apple Developer account for TestFlight / App Store.
+          files: SudsFlow-iOS-Unsigned.ipa
