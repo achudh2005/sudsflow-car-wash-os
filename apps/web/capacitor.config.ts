@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   backgroundColor: '#04101D',
   server: {
     androidScheme: 'https',
-    ...(isDev ? { cleartext: true } : {}),
+    cleartext: true,
   },
   plugins: {
     SplashScreen: {
@@ -24,7 +24,7 @@ const config: CapacitorConfig = {
     },
   },
   android: {
-    allowMixedContent: isDev,
+    allowMixedContent: true,
     captureInput: true,
     webContentsDebuggingEnabled: isDev,
   },

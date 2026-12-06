@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { apiRequest, ApiClientError, getApiBase, setApiBase } from '../../lib/api';
 import { useAuthStore, type AuthUser } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
@@ -18,7 +19,9 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [serverUrl, setServerUrl] = useState(() => getApiBase());
-  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(
+    () => Capacitor.isNativePlatform() && !getApiBase(),
+  );
 
   const [forceChangeOpen, setForceChangeOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
