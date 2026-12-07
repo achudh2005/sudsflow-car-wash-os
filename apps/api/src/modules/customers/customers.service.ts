@@ -179,6 +179,73 @@ export class CustomersService {
 
     return updated!;
   }
+
+  async exportDpdpData(branchId: string, actorUserId: string, customerId: string) {
+    const db = getDb();
+    const detail = await this.getById(branchId, customerId);
+    const consents = await db
+      .select()
+      .from(customerConsents)
+      .where(eq(customerConsents.customerId, customerId));
+
+    await auditService.record({
+      branchId,
+      actorUserId,
+      action: 'CUSTOMER_DPDP_EXPORTED',
+      entityType: 'customer',
+      entityId: customerId,
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      standard: 'India DPDP Act 2023',
+      customer: detail,
+      consents,
+    };
+  }
+
+  async anonymizeDpdp(branchId: string, actorUserId: string, customerId: string) {
+    const db = getDb();
+    const existing = await this.getById(branchId, customerId);
+    const anonymizedPhone = `+91000${customerId.replace(/-/g, '').slice(0, 7)}`;
+
+    const [updated] = await db
+      .update(customers)
+      .set({
+        fullName: `Anonymized (${existing.customerCode})`,
+        phone: anonymizedPhone,
+        whatsappNumber: anonymizedPhone,
+        email: null,
+        address: null,
+        birthday: null,
+        notes: 'Anonymized under DPDP request',
+        updatedAt: new Date(),
+      })
+      .where(and(eq(customers.id, customerId), eq(customers.branchId, branchId)))
+      .returning();
+
+    await db
+      .update(customerConsents)
+      .set({
+        transactionalWhatsapp: false,
+        marketingWhatsapp: false,
+        marketingOptOutAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(customerConsents.customerId, customerId));
+
+    await auditService.record({
+      branchId,
+      actorUserId,
+      action: 'CUSTOMER_DPDP_ANONYMIZED',
+      entityType: 'customer',
+      entityId: customerId,
+      beforeState: { customerCode: existing.customerCode },
+      afterState: { anonymized: true },
+    });
+
+    return updated!;
+  }
 }
 
 export const customersService = new CustomersService();

@@ -89,3 +89,39 @@ customersRouter.put(
     }
   },
 );
+
+customersRouter.get(
+  '/:id/dpdp-export',
+  authenticate,
+  requirePermission(PERMISSIONS.SETTINGS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const payload = await customersService.exportDpdpData(
+        req.auth!.branchId,
+        req.auth!.userId,
+        String(req.params.id),
+      );
+      sendSuccess(res, payload);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+customersRouter.post(
+  '/:id/dpdp-anonymize',
+  authenticate,
+  requirePermission(PERMISSIONS.SETTINGS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const updated = await customersService.anonymizeDpdp(
+        req.auth!.branchId,
+        req.auth!.userId,
+        String(req.params.id),
+      );
+      sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);

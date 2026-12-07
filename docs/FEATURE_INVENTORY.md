@@ -80,7 +80,7 @@
 | Multi-branch management & Waiting-Lounge TV Board | Existing and verified | `branches/*`, `LoungeBoardPage.tsx` |
 | Auth (Argon2, JWT + rotating httpOnly refresh, throttling, 2FA, sessions) | Existing and verified | `apps/api/src/modules/auth/*` |
 | Capacitor native apps + Android APK/AAB + iOS IPA CI workflows | Existing and verified | `apps/web/capacitor.config.ts`, `.github/workflows/android-apk.yml`, `ios-build.yml` |
-| India DPDP privacy/export/retention controls & security headers/rate limits | Gap -> Phase 4 | Audit & enhance DPDP export/deletion & mobile secure storage in Phase 4 |
+| India DPDP privacy/export/retention controls & security headers/rate limits | Improved | `GET /api/customers/:id/dpdp-export` & `POST /api/customers/:id/dpdp-anonymize` with consent revocation & audit logging; Helmet, CORS, rate-limiting |
 
 ---
 

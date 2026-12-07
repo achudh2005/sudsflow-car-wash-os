@@ -2,6 +2,12 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [1.5.0-phase4] - Intelligence, DPDP Privacy & Full Verification
+
+### Added
+- India DPDP Act 2023 customer data export (`GET /api/customers/:id/dpdp-export`) and PII anonymization with consent revocation & audit logging (`POST /api/customers/:id/dpdp-anonymize`) in `customers.service.ts` / `customers.routes.ts`.
+- DPDP & RBAC integration test in `apps/api/src/__tests__/intelligence-and-security.test.ts`.
+
 ## [1.4.0-phase3] - WhatsApp Retry & Booking Reschedule
 
 ### Added

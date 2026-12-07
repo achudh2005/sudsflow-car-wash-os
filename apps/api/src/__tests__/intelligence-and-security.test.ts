@@ -96,4 +96,29 @@ describe('Phase 5: Workflow 6 Daily Report, AI Assistant, Multi-Branch & Securit
     expect(sqliTest.status).toBe(200);
     expect(sqliTest.body.data.length).toBe(0);
   });
+
+  it('India DPDP privacy: Owner exports and anonymizes customer PII, Staff blocked (403)', async () => {
+    const custList = await request(app)
+      .get('/api/customers')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    const custId = custList.body.data[0].id as string;
+
+    const staffBlocked = await request(app)
+      .get(`/api/customers/${custId}/dpdp-export`)
+      .set('Authorization', `Bearer ${staffToken}`);
+    expect(staffBlocked.status).toBe(403);
+
+    const exported = await request(app)
+      .get(`/api/customers/${custId}/dpdp-export`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(exported.status).toBe(200);
+    expect(exported.body.data.standard).toBe('India DPDP Act 2023');
+
+    const anonymized = await request(app)
+      .post(`/api/customers/${custId}/dpdp-anonymize`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(anonymized.status).toBe(200);
+    expect(anonymized.body.data.fullName).toContain('Anonymized');
+    expect(anonymized.body.data.email).toBeNull();
+  });
 });
