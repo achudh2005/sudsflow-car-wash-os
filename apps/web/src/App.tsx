@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { MotionConfig } from 'framer-motion';
 import { useAuthStore } from './stores/useAuthStore';
 import { useThemeStore } from './stores/useThemeStore';
 import { initNativeShell } from './lib/native';
@@ -8,10 +9,12 @@ import { flushOutbox } from './lib/outbox';
 import { LaunchWashLoader, WaterLevelRouteBar, WheelDropletsLoader } from './components/carwash/WashLoaders';
 import { ToastViewport } from './components/carwash/ui';
 import { CommandPalette } from './components/layout/CommandPalette';
+import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { AppShell } from './components/layout/AppShell';
 import { HomePage } from './pages/public/HomePage';
 import { AboutPage } from './pages/public/AboutPage';
 import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage';
+import { NotFoundPage, PermissionDeniedPage } from './pages/public/StatusFallbackPages';
 import { CustomerStatusPage } from './pages/public/CustomerStatusPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -71,7 +74,7 @@ function RequireAuth({
   }
 
   if (allowedRoles && !allowedRoles.includes(user.roleSlug)) {
-    return <Navigate to={user.roleSlug === 'staff' ? '/staff' : '/owner'} replace />;
+    return <PermissionDeniedPage />;
   }
 
   return <AppShell>{children}</AppShell>;
@@ -120,8 +123,10 @@ export function App() {
   }, [applyToDom, refreshSession]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
         <LaunchWashLoader />
         <RouteBarObserver />
         <NativeLifecycleBridge />
@@ -323,10 +328,13 @@ export function App() {
             }
           />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/forbidden" element={<PermissionDeniedPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </BrowserRouter>
-    </QueryClientProvider>
+        </BrowserRouter>
+        </QueryClientProvider>
+      </MotionConfig>
+    </ErrorBoundary>
   );
 }
 
