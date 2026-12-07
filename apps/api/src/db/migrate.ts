@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate as migratePg } from 'drizzle-orm/node-postgres/migrator';
@@ -9,7 +10,9 @@ import { logger } from '../config/logger.js';
 import type * as schema from './schema/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const MIGRATIONS_FOLDER = path.resolve(__dirname, 'migrations');
+const distMigrations = path.resolve(__dirname, 'migrations');
+const srcMigrations = path.resolve(__dirname, '../../src/db/migrations');
+export const MIGRATIONS_FOLDER = fs.existsSync(distMigrations) ? distMigrations : srcMigrations;
 
 export async function runMigrations(db = getDb()): Promise<void> {
   const { pglite } = getRawClients();
