@@ -34,6 +34,8 @@ import { complaintsRouter } from './modules/complaints/complaints.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
 import { aiRouter } from './modules/ai/ai.routes.js';
 import { branchesRouter } from './modules/branches/branches.routes.js';
+import { financeService } from './modules/finance/finance.service.js';
+import { peopleService } from './modules/people/people.service.js';
 import { sendSuccess } from './utils/response.js';
 import { authenticate, requirePermission } from './middleware/auth.js';
 import { PERMISSIONS } from '@sudsflow/shared';
@@ -111,13 +113,17 @@ export function createApp() {
   app.use('/api/branches', branchesRouter);
   app.use('/api', financeRouter);
 
-  // Guarded financial/salary placeholder endpoints for Phase 1 RBAC verification
   app.get(
     '/api/financial/reports',
     authenticate,
     requirePermission(PERMISSIONS.FINANCE_REPORTS),
-    (_req, res) => {
-      sendSuccess(res, { summary: 'Owner financial reports module ready for Phase 3' });
+    async (req, res, next) => {
+      try {
+        const summary = await financeService.getFinancialSummary(req.auth!.branchId);
+        sendSuccess(res, summary);
+      } catch (err) {
+        next(err);
+      }
     },
   );
 
@@ -125,8 +131,13 @@ export function createApp() {
     '/api/salaries',
     authenticate,
     requirePermission(PERMISSIONS.SALARY_READ),
-    (_req, res) => {
-      sendSuccess(res, { salaries: [] });
+    async (req, res, next) => {
+      try {
+        const salaries = await peopleService.listSalaryTransactions(req.auth!.branchId);
+        sendSuccess(res, { salaries });
+      } catch (err) {
+        next(err);
+      }
     },
   );
 

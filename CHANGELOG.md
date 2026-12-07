@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [1.3.0-phase2] - Finance, Invoices & Reporting Enhancements
+
+### Added
+- Printable A4 GST Tax Invoice & 58mm/80mm Thermal Receipt modal (`InvoicePrintModal.tsx`) with exact-amount UPI payment link and native share/text download, wired into `OwnerFinancePage.tsx`.
+- Replaced Phase 1 static stubs on `/api/financial/reports` and `/api/salaries` in `apps/api/src/app.ts` with live `financeService.getFinancialSummary` and `peopleService.listSalaryTransactions` queries.
+- Unit tests in `apps/web/src/__tests__/finance-ui.test.tsx`.
+
 ## [1.2.0-phase1] - Operations Core Enhancements
 
 ### Added

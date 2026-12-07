@@ -4,6 +4,7 @@ import { formatDateIST, formatINRFromPaise, rupeesToPaise, type AccountingSummar
 import { apiRequest } from '../../lib/api';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card, Input, Modal } from '../../components/carwash/ui';
+import { InvoicePrintModal, type InvoiceDetailPayload } from '../../components/carwash/InvoicePrintModal';
 
 interface InvoiceRow {
   invoice: {
@@ -53,6 +54,7 @@ export function OwnerFinancePage() {
   const [payModal, setPayModal] = useState<InvoiceRow | null>(null);
   const [payRupees, setPayRupees] = useState('');
   const [payMethod, setPayMethod] = useState<'upi' | 'cash' | 'card'>('upi');
+  const [printInvoice, setPrintInvoice] = useState<InvoiceDetailPayload | null>(null);
 
   const { data: summary } = useQuery({
     queryKey: ['financial-summary'],
@@ -232,10 +234,23 @@ export function OwnerFinancePage() {
                       {row.plateFormatted} · {row.customerName} · {formatDateIST(row.invoice.issuedAt)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="font-bold tabular-nums text-sm">
                       {formatINRFromPaise(row.invoice.totalPaise)}
                     </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        void apiRequest<InvoiceDetailPayload>(`/api/invoices/${row.invoice.id}`)
+                          .then((detail) => setPrintInvoice(detail))
+                          .catch((err: Error) =>
+                            pushToast({ title: 'Could not load invoice', description: err.message }),
+                          );
+                      }}
+                    >
+                      View / Print
+                    </Button>
                     {due > 0 && (
                       <Button
                         size="sm"
@@ -271,6 +286,12 @@ export function OwnerFinancePage() {
           ))}
         </div>
       </Card>
+
+      <InvoicePrintModal
+        open={Boolean(printInvoice)}
+        onClose={() => setPrintInvoice(null)}
+        detail={printInvoice}
+      />
 
       {/* Record Payment Modal */}
       <Modal

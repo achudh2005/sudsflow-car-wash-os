@@ -26,7 +26,7 @@
 | Global React `ErrorBoundary`, `PermissionDeniedPage`, `NotFoundPage` | Newly implemented | `ErrorBoundary.tsx`, `StatusFallbackPages.tsx`, `App.tsx` |
 | `prefers-reduced-motion` CSS & motion guard | Improved | `index.css` + `MotionConfig reducedMotion="user"` in `App.tsx` |
 | OpenAPI 3.1 specification + `/api/openapi.json` | Newly implemented | `apps/api/src/config/openapi.ts`, `GET /api/openapi.json` |
-| Remove Phase 1 placeholder stubs in `app.ts` | Gap -> Next | `/api/financial/reports` & `/api/salaries` still return static stubs (tested in `rbac-and-auth.test.ts`) |
+| Remove Phase 1 placeholder stubs in `app.ts` | Improved | `/api/financial/reports` -> `financeService.getFinancialSummary`; `/api/salaries` -> `peopleService.listSalaryTransactions` |
 
 ---
 
@@ -55,7 +55,7 @@
 | Cash drawer sessions, Expenses, Derived integer-paise P&L | Existing and verified | `finance.service.ts`, `OwnerFinancePage.tsx` |
 | Salaries & auto-posting to expenses | Existing and verified | `apps/api/src/modules/people/*`, `OwnerPeoplePage.tsx` |
 | Inventory management & low-stock alerts | Existing and verified | `apps/api/src/modules/inventory/*`, `OwnerInventoryPage.tsx` |
-| Printable A4 & 58/80mm thermal invoice + UPI exact-amount QR + Excel/CSV export | Gap -> Phase 2 | Audit & enhance thermal/A4 print & export flows in Phase 2 |
+| Printable A4 & 58/80mm thermal invoice + UPI exact-amount QR + Excel/CSV export | Improved | `InvoicePrintModal.tsx` (A4, 80mm, 58mm thermal + UPI URI + share/download) wired in `OwnerFinancePage.tsx`; CSV export in `OwnerReportsPage.tsx` |
 
 ---
 
