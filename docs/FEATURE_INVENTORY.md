@@ -42,7 +42,7 @@
 | Staff Attendance (check-in/out, late/OT, leave, corrections) | Existing and verified | `apps/api/src/modules/attendance/*`, `StaffAttendancePage.tsx`, `OwnerAttendancePage.tsx` |
 | IndexedDB Offline Outbox + `/api/sync/outbox` idempotent replay | Existing and verified | `apps/web/src/lib/outbox.ts`, `apps/api/src/modules/sync/*` |
 | Socket.IO real-time updates + Owner Bay/Kanban/List Board | Existing and verified | `apps/api/src/realtime/socket.ts`, `OwnerOrdersBoardPage.tsx` |
-| Damage annotation workflow, photo before/after slider, mobile swipe/bottom-sheet board | Gap -> Phase 1 | Audit & enhance in Phase 1 |
+| Damage annotation workflow, photo before/after slider, mobile swipe/bottom-sheet board | Improved | `StaffRegisterPage.tsx` damage zone annotation; `OwnerOrdersBoardPage.tsx` Kanban drag-and-drop & Move status modal; `BeforeAfterSlider` in `HomePage.tsx` |
 
 ---
 

@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [1.2.0-phase1] - Operations Core Enhancements
+
+### Added
+- Pre-wash zone-based damage annotation workflow in `StaffRegisterPage.tsx` (clickable vehicle zones, quick defect tags, custom notes, wired to `quickCheckInOrderSchema`).
+- Desktop Kanban drag-and-drop and touch-friendly `Move` status transition modal in `OwnerOrdersBoardPage.tsx` backed by `ORDER_STATUS_TRANSITIONS`.
+- UI unit tests in `apps/web/src/__tests__/operations-ui.test.tsx`.
+
 ## [1.1.0-phase0] - Audit, Safety & Foundation
 
 ### Added

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ORDER_STATUS,
   ORDER_STATUS_LABELS,
+  ORDER_STATUS_TRANSITIONS,
   formatINRFromPaise,
   type OrderStatus,
 } from '@sudsflow/shared';
@@ -33,10 +34,15 @@ interface AssigneeOption {
   activeJobs: number;
 }
 
-const KANBAN_COLUMNS: Array<{ title: string; statuses: OrderStatus[] }> = [
-  { title: 'Received & Waiting', statuses: [ORDER_STATUS.RECEIVED, ORDER_STATUS.WAITING] },
+const KANBAN_COLUMNS: Array<{ title: string; targetStatus: OrderStatus; statuses: OrderStatus[] }> = [
+  {
+    title: 'Received & Waiting',
+    targetStatus: ORDER_STATUS.WAITING,
+    statuses: [ORDER_STATUS.RECEIVED, ORDER_STATUS.WAITING],
+  },
   {
     title: 'Washing Bays',
+    targetStatus: ORDER_STATUS.WASHING_STARTED,
     statuses: [
       ORDER_STATUS.WASHING_STARTED,
       ORDER_STATUS.EXTERIOR_CLEANING,
@@ -44,8 +50,16 @@ const KANBAN_COLUMNS: Array<{ title: string; statuses: OrderStatus[] }> = [
       ORDER_STATUS.WASHING_COMPLETED,
     ],
   },
-  { title: 'Quality Check', statuses: [ORDER_STATUS.QUALITY_CHECK] },
-  { title: 'Ready for Pickup', statuses: [ORDER_STATUS.READY_FOR_PICKUP] },
+  {
+    title: 'Quality Check',
+    targetStatus: ORDER_STATUS.QUALITY_CHECK,
+    statuses: [ORDER_STATUS.QUALITY_CHECK],
+  },
+  {
+    title: 'Ready for Pickup',
+    targetStatus: ORDER_STATUS.READY_FOR_PICKUP,
+    statuses: [ORDER_STATUS.READY_FOR_PICKUP],
+  },
 ];
 
 export function OwnerOrdersBoardPage() {
@@ -56,6 +70,8 @@ export function OwnerOrdersBoardPage() {
   const [view, setView] = useState<'kanban' | 'bay' | 'list'>('kanban');
   const [search, setSearch] = useState('');
   const [assignOrderId, setAssignOrderId] = useState<string | null>(null);
+  const [actionOrder, setActionOrder] = useState<BoardOrder | null>(null);
+  const [draggedOrderId, setDraggedOrderId] = useState<string | null>(null);
 
   const { data: orders, isLoading } = useQuery({
     queryKey: ['orders', 'board', search],
@@ -83,6 +99,22 @@ export function OwnerOrdersBoardPage() {
       qc.invalidateQueries({ queryKey: ['orders'] });
       pushToast({ title: 'Staff assigned to vehicle' });
       setAssignOrderId(null);
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ orderId, status }: { orderId: string; status: OrderStatus }) =>
+      apiRequest(`/api/orders/${orderId}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ['orders'] });
+      pushToast({ title: `Moved to ${ORDER_STATUS_LABELS[vars.status]}` });
+      setActionOrder(null);
+    },
+    onError: (err: Error) => {
+      pushToast({ title: 'Transition blocked', description: err.message });
     },
   });
 
@@ -133,30 +165,53 @@ export function OwnerOrdersBoardPage() {
           {KANBAN_COLUMNS.map((col) => {
             const colOrders = activeOrders.filter((o) => col.statuses.includes(o.status));
             return (
-              <div key={col.title} className="space-y-3">
+              <div
+                key={col.title}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (draggedOrderId) {
+                    statusMutation.mutate({ orderId: draggedOrderId, status: col.targetStatus });
+                    setDraggedOrderId(null);
+                  }
+                }}
+                className="space-y-3 rounded-2xl p-1 transition-colors"
+              >
                 <div className="flex items-center justify-between px-1">
                   <h2 className="text-sm font-bold">{col.title}</h2>
                   <Badge>{colOrders.length}</Badge>
                 </div>
                 <div className="space-y-2.5">
                   {colOrders.map((o) => (
-                    <Card key={o.id} className="p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono font-bold text-sm">{o.plateFormatted}</span>
-                        {o.bayNumber && <Badge variant="aqua">{o.bayNumber}</Badge>}
-                      </div>
-                      <p className="text-xs text-[var(--sf-text-muted)]">
-                        {o.packageName} · {o.customerName}
-                      </p>
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-xs font-bold tabular-nums">
-                          {formatINRFromPaise(o.totalPaise)}
-                        </span>
-                        <Button size="sm" variant="secondary" onClick={() => setAssignOrderId(o.id)}>
-                          Assign
-                        </Button>
-                      </div>
-                    </Card>
+                    <div
+                      key={o.id}
+                      draggable
+                      onDragStart={() => setDraggedOrderId(o.id)}
+                      onDragEnd={() => setDraggedOrderId(null)}
+                      className="cursor-grab active:cursor-grabbing"
+                    >
+                      <Card className="p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono font-bold text-sm">{o.plateFormatted}</span>
+                          {o.bayNumber && <Badge variant="aqua">{o.bayNumber}</Badge>}
+                        </div>
+                        <p className="text-xs text-[var(--sf-text-muted)]">
+                          {o.packageName} · {o.customerName}
+                        </p>
+                        <div className="flex items-center justify-between pt-1 gap-2">
+                          <span className="text-xs font-bold tabular-nums">
+                            {formatINRFromPaise(o.totalPaise)}
+                          </span>
+                          <div className="flex gap-1.5">
+                            <Button size="sm" variant="ghost" onClick={() => setActionOrder(o)}>
+                              Move
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={() => setAssignOrderId(o.id)}>
+                              Assign
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    </div>
                   ))}
                   {colOrders.length === 0 && (
                     <div className="p-6 text-center text-xs text-[var(--sf-text-muted)] border border-dashed border-[var(--sf-border)] rounded-2xl">
@@ -227,6 +282,35 @@ export function OwnerOrdersBoardPage() {
           </div>
         </Card>
       )}
+
+      <Modal
+        open={Boolean(actionOrder)}
+        onClose={() => setActionOrder(null)}
+        title={actionOrder ? `Update ${actionOrder.plateFormatted}` : 'Update Order'}
+      >
+        {actionOrder && (
+          <div className="space-y-3">
+            <p className="text-xs text-[var(--sf-text-muted)]">
+              Current stage: <strong>{ORDER_STATUS_LABELS[actionOrder.status]}</strong>
+            </p>
+            <div className="grid gap-2">
+              {ORDER_STATUS_TRANSITIONS[actionOrder.status].map((nextStatus) => (
+                <Button
+                  key={nextStatus}
+                  variant={nextStatus === ORDER_STATUS.READY_FOR_PICKUP ? 'gold' : 'secondary'}
+                  loading={statusMutation.isPending}
+                  onClick={() =>
+                    statusMutation.mutate({ orderId: actionOrder.id, status: nextStatus })
+                  }
+                  className="justify-start"
+                >
+                  Move to {ORDER_STATUS_LABELS[nextStatus]}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={Boolean(assignOrderId)}

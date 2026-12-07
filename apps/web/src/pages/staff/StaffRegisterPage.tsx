@@ -59,6 +59,9 @@ export function StaffRegisterPage() {
   const [keyTagNumber, setKeyTagNumber] = useState('');
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [valuables, setValuables] = useState<string[]>([]);
+  const [damageNotes, setDamageNotes] = useState<Array<{ zone: string; note: string }>>([]);
+  const [selectedZone, setSelectedZone] = useState('Front Bumper');
+  const [damageInput, setDamageInput] = useState('');
   const [welcomeVisit, setWelcomeVisit] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -111,6 +114,17 @@ export function StaffRegisterPage() {
     );
   };
 
+  const addDamageNote = (quickNote?: string) => {
+    const note = (quickNote ?? damageInput).trim();
+    if (!note) return;
+    setDamageNotes((prev) => [...prev, { zone: selectedZone, note }]);
+    if (!quickNote) setDamageInput('');
+  };
+
+  const removeDamageNote = (index: number) => {
+    setDamageNotes((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -130,6 +144,7 @@ export function StaffRegisterPage() {
       bayNumber,
       keyTagNumber: keyTagNumber || undefined,
       specialInstructions: specialInstructions || undefined,
+      damageNotes,
       valuablesChecklist: valuables,
     };
 
@@ -293,6 +308,80 @@ export function StaffRegisterPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="space-y-2.5 p-3.5 rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface)]">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">Pre-Wash Damage Annotation</span>
+              <Badge variant={damageNotes.length > 0 ? 'gold' : 'default'}>
+                {damageNotes.length} noted
+              </Badge>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Front Bumper',
+                'Rear Bumper',
+                'Left Side',
+                'Right Side',
+                'Windshield',
+                'Bonnet',
+                'Roof',
+                'Alloy / Tyre',
+              ].map((zone) => (
+                <button
+                  key={zone}
+                  type="button"
+                  onClick={() => setSelectedZone(zone)}
+                  className={`min-h-[40px] px-3 rounded-xl text-xs font-medium border cursor-pointer ${
+                    selectedZone === zone
+                      ? 'bg-[var(--sf-gold)]/20 border-[var(--sf-gold)] text-[var(--sf-text)] font-semibold'
+                      : 'border-[var(--sf-border)] bg-[var(--sf-surface-raised)]'
+                  }`}
+                >
+                  {zone}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['Scratch', 'Dent', 'Paint Chip', 'Crack'].map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => addDamageNote(tag)}
+                  className="min-h-[40px] px-3 rounded-xl text-xs border border-[var(--sf-border)] hover:border-[var(--sf-accent)] cursor-pointer"
+                >
+                  + {tag} on {selectedZone}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Input
+                aria-label="Custom damage note"
+                value={damageInput}
+                onChange={(e) => setDamageInput(e.target.value)}
+                placeholder={`Note for ${selectedZone}...`}
+              />
+              <Button type="button" variant="secondary" onClick={() => addDamageNote()}>
+                Add
+              </Button>
+            </div>
+            {damageNotes.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {damageNotes.map((d, idx) => (
+                  <button
+                    key={`${d.zone}-${d.note}-${idx}`}
+                    type="button"
+                    onClick={() => removeDamageNote(idx)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[var(--sf-gold)]/15 border border-[var(--sf-gold)]/40 cursor-pointer"
+                    title="Tap to remove"
+                  >
+                    <span className="font-semibold">{d.zone}:</span>
+                    <span>{d.note}</span>
+                    <span aria-hidden="true">×</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <Input
