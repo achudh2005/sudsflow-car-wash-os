@@ -78,6 +78,20 @@ export function OwnerWhatsappPage() {
     },
   });
 
+  const retryMutation = useMutation({
+    mutationFn: (logId: string) =>
+      apiRequest(`/api/whatsapp/logs/${logId}/retry`, {
+        method: 'POST',
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp-logs'] });
+      pushToast({ title: 'Failed message re-queued for delivery' });
+    },
+    onError: (err: Error) => {
+      pushToast({ title: 'Retry failed', description: err.message });
+    },
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -140,25 +154,37 @@ export function OwnerWhatsappPage() {
                   </span>
                 </div>
                 <p className="text-xs text-[var(--sf-text-muted)]">{l.body}</p>
-                {l.provider === 'mock' && l.providerMessageId && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {(['delivered', 'read', 'failed'] as const).map((st) => (
-                      <Button
-                        key={st}
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          simMutation.mutate({
-                            providerMessageId: l.providerMessageId!,
-                            nextStatus: st,
-                          })
-                        }
-                      >
-                        Simulate {st}
-                      </Button>
-                    ))}
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {l.status === 'failed' && (
+                    <Button
+                      size="sm"
+                      variant="gold"
+                      loading={retryMutation.isPending}
+                      onClick={() => retryMutation.mutate(l.id)}
+                    >
+                      Retry Failed Send
+                    </Button>
+                  )}
+                  {l.provider === 'mock' && l.providerMessageId && (
+                    <>
+                      {(['delivered', 'read', 'failed'] as const).map((st) => (
+                        <Button
+                          key={st}
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            simMutation.mutate({
+                              providerMessageId: l.providerMessageId!,
+                              nextStatus: st,
+                            })
+                          }
+                        >
+                          Simulate {st}
+                        </Button>
+                      ))}
+                    </>
+                  )}
+                </div>
               </div>
             ))}
           </div>

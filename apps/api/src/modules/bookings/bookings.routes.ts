@@ -1,9 +1,14 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { PERMISSIONS, createBookingSchema } from '@sudsflow/shared';
 import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { bookingsService } from './bookings.service.js';
+
+const rescheduleSchema = z.object({
+  scheduledAt: z.string().datetime(),
+});
 
 export const bookingsRouter = Router();
 
@@ -44,6 +49,25 @@ bookingsRouter.post(
     try {
       const cancelled = await bookingsService.cancel(req.auth!.branchId, String(req.params.id));
       sendSuccess(res, cancelled);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+bookingsRouter.patch(
+  '/:id/reschedule',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  validateBody(rescheduleSchema),
+  async (req, res, next) => {
+    try {
+      const updated = await bookingsService.reschedule(
+        req.auth!.branchId,
+        String(req.params.id),
+        req.body.scheduledAt,
+      );
+      sendSuccess(res, updated);
     } catch (err) {
       next(err);
     }

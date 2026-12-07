@@ -350,6 +350,32 @@ export class MessagingService {
 
     return { handled: false };
   }
+
+  async retryFailedMessage(branchId: string, logId: string) {
+    const db = getDb();
+    const [existing] = await db
+      .select()
+      .from(whatsappLogs)
+      .where(and(eq(whatsappLogs.id, logId), eq(whatsappLogs.branchId, branchId)))
+      .limit(1);
+
+    if (!existing) throw Errors.notFound('WhatsApp message log');
+    if (existing.status !== 'failed') {
+      throw Errors.validation('Only failed WhatsApp messages can be retried');
+    }
+
+    return this.sendMessage({
+      branchId,
+      customerId: existing.customerId,
+      orderId: existing.orderId,
+      recipientPhone: existing.recipientPhone,
+      messageType: existing.messageType,
+      category: (existing.category === 'marketing' ? 'marketing' : 'utility') as 'utility' | 'marketing',
+      body: existing.body,
+      idempotencyKey: `retry_${existing.id}_${Date.now()}`,
+      bypassQuietHours: existing.category !== 'marketing',
+    });
+  }
 }
 
 export const messagingService = new MessagingService();

@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [1.4.0-phase3] - WhatsApp Retry & Booking Reschedule
+
+### Added
+- `POST /api/whatsapp/logs/:id/retry` endpoint (`messaging.service.ts` / `messaging.routes.ts`) and `Retry Failed Send` button in `OwnerWhatsappPage.tsx`.
+- Capacity-safe `PATCH /api/bookings/:id/reschedule` endpoint in `bookings.service.ts` / `bookings.routes.ts`.
+- Integration tests in `apps/api/src/__tests__/phase3-enhancements.test.ts`.
+
 ## [1.3.0-phase2] - Finance, Invoices & Reporting Enhancements
 
 ### Added

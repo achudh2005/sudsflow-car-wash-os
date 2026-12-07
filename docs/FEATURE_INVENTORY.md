@@ -68,7 +68,7 @@
 | Ready for Pickup button with 8s Undo & idempotency | Existing and verified | `ReadyForPickupButton.tsx` |
 | Tokenized Customer Status Page (`/status/:token`) | Existing and verified | `apps/api/src/modules/public/status.routes.ts`, `CustomerStatusPage.tsx` |
 | 14/21-day Reminders, Coupons, Loyalty Ledger, Capacity Bookings | Existing and verified | `reminders/*`, `growth/*`, `bookings/*` |
-| Dead-letter retry UX & booking holiday/reschedule polish | Gap -> Phase 3 | Audit & enhance in Phase 3 |
+| Dead-letter retry UX & booking holiday/reschedule polish | Improved | `POST /api/whatsapp/logs/:id/retry` + `Retry Failed Send` UI in `OwnerWhatsappPage.tsx`; `PATCH /api/bookings/:id/reschedule` with bay capacity check |
 
 ---
 

@@ -44,6 +44,23 @@ whatsappRouter.get(
   },
 );
 
+whatsappRouter.post(
+  '/logs/:id/retry',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  async (req, res, next) => {
+    try {
+      const retried = await messagingService.retryFailedMessage(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      sendSuccess(res, retried, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 whatsappRouter.get(
   '/templates',
   authenticate,
