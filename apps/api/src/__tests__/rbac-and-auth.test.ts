@@ -30,6 +30,13 @@ describe('Phase 1 API: Health, Public, Auth, RBAC & Audit', () => {
     expect(res.body.data.timezone).toBe('Asia/Kolkata');
   });
 
+  it('GET /api/openapi.json returns OpenAPI 3.1 spec', async () => {
+    const res = await request(app).get('/api/openapi.json');
+    expect(res.status).toBe(200);
+    expect(res.body.openapi).toBe('3.1.0');
+    expect(res.body.paths['/orders/check-in']).toBeDefined();
+  });
+
   it('GET /api/public/studio returns live DB packages and carsWashedCount', async () => {
     const res = await request(app).get('/api/public/studio');
     expect(res.status).toBe(200);

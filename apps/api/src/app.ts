@@ -7,6 +7,7 @@ import { pinoHttp } from 'pino-http';
 import { sql } from 'drizzle-orm';
 import { corsOrigins, env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { OPENAPI_SPEC } from './config/openapi.js';
 import { getDb } from './db/index.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
@@ -79,6 +80,10 @@ export function createApp() {
     } catch (err) {
       next(err);
     }
+  });
+
+  app.get('/api/openapi.json', (_req, res) => {
+    res.json(OPENAPI_SPEC);
   });
 
   app.use('/api/public', publicRouter);

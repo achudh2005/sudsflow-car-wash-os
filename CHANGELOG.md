@@ -2,6 +2,14 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [1.1.0-phase0] - Audit, Safety & Foundation
+
+### Added
+- Comprehensive requirements-to-code Feature Inventory & Gap Audit (`docs/FEATURE_INVENTORY.md`).
+- OpenAPI 3.1 specification (`apps/api/src/config/openapi.ts`) served at `GET /api/openapi.json` with integration test coverage.
+- Global React `ErrorBoundary` (`apps/web/src/components/layout/ErrorBoundary.tsx`), accessible `PermissionDeniedPage` (403) and `NotFoundPage` (404), and Framer Motion `MotionConfig reducedMotion="user"` in `App.tsx`.
+- Phase 0 UI foundation and accessibility unit tests (`apps/web/src/__tests__/foundation.test.tsx`).
+
 ## [1.0.0] - Phase 5: Owner Intelligence, Multi-branch Readiness, Hardening & Deployment
 
 ### Added
