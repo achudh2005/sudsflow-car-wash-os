@@ -7,8 +7,8 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { branches, users } from './core';
-import { servicePackages } from './operations';
+import { branches, users } from './core.js';
+import { servicePackages } from './operations.js';
 
 export const suppliers = pgTable(
   'suppliers',

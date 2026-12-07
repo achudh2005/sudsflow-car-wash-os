@@ -10,9 +10,9 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { branches, users } from './core';
-import { customers, vehicles } from './crm';
-import { employees } from './workforce';
+import { branches, users } from './core.js';
+import { customers, vehicles } from './crm.js';
+import { employees } from './workforce.js';
 
 export const servicePackages = pgTable(
   'service_packages',

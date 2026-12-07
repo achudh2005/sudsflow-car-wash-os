@@ -11,7 +11,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { branches } from './core';
+import { branches } from './core.js';
 
 export const customers = pgTable(
   'customers',
