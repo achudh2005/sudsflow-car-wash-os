@@ -7,6 +7,7 @@
     { "idx": 2, "version": "7", "when": 1796800100000, "tag": "0002_smart_eta", "breakpoints": true },
     { "idx": 3, "version": "7", "when": 1796800200000, "tag": "0003_whatsapp_quick_replies", "breakpoints": true },
     { "idx": 4, "version": "7", "when": 1796800300000, "tag": "0004_payment_links", "breakpoints": true },
-    { "idx": 5, "version": "7", "when": 1796800400000, "tag": "0005_upsell_rules", "breakpoints": true }
+    { "idx": 5, "version": "7", "when": 1796800400000, "tag": "0005_upsell_rules", "breakpoints": true },
+    { "idx": 6, "version": "7", "when": 1796800500000, "tag": "0006_approvals_integrity", "breakpoints": true }
   ]
 }

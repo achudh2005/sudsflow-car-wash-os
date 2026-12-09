@@ -209,3 +209,50 @@ export const paymentLinks = pgTable(
   },
   (t) => [index('payment_links_branch_status_idx').on(t.branchId, t.status)],
 );
+
+export const approvalRequests = pgTable(
+  'approval_requests',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    requestType: varchar('request_type', { length: 32 }).notNull(),
+    entityType: varchar('entity_type', { length: 32 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    amountPaise: integer('amount_paise').default(0).notNull(),
+    discountPercent: integer('discount_percent').default(0).notNull(),
+    reason: text('reason').notNull(),
+    status: varchar('status', { length: 24 }).default('pending').notNull(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    decisionNote: text('decision_note'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('approval_requests_branch_status_idx').on(t.branchId, t.status)],
+);
+
+export const integrityAlerts = pgTable(
+  'integrity_alerts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    alertType: varchar('alert_type', { length: 48 }).notNull(),
+    severity: varchar('severity', { length: 16 }).default('medium').notNull(),
+    subjectUserId: uuid('subject_user_id').references(() => users.id, { onDelete: 'set null' }),
+    summary: text('summary').notNull(),
+    evidence: jsonb('evidence').$type<Record<string, unknown>>().default({}).notNull(),
+    status: varchar('status', { length: 24 }).default('open').notNull(),
+    reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewNote: text('review_note'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('integrity_alerts_branch_status_idx').on(t.branchId, t.status)],
+);
