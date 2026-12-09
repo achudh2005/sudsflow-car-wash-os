@@ -2,16 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  DEFAULT_FEATURE_FLAGS,
   VEHICLE_CATEGORIES,
   VEHICLE_CATEGORY_LABELS,
   formatINRFromPaise,
   normalizeIndianPlate,
+  type FeatureFlags,
   type VehicleCategory,
 } from '@sudsflow/shared';
 import { apiRequest, ApiClientError } from '../../lib/api';
 import { enqueueOutboxEvent } from '../../lib/outbox';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card, Input, PlateInput } from '../../components/carwash/ui';
+import { PlateScannerModal } from '../../components/carwash/PlateScannerModal';
 import { SparkleGleamIcon, VehicleSilhouette } from '../../components/carwash/CarWashIcons';
 
 interface LookupResult {
@@ -65,6 +68,13 @@ export function StaffRegisterPage() {
   const [welcomeVisit, setWelcomeVisit] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [arrivalPhoto, setArrivalPhoto] = useState<string | undefined>();
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
 
   const { data: catalog } = useQuery({
     queryKey: ['packages'],
@@ -195,7 +205,28 @@ export function StaffRegisterPage() {
 
       <Card>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <PlateInput value={plateNumber} onChangeValue={setPlateNumber} />
+          <div className="space-y-2">
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+              <div className="flex-1">
+                <PlateInput value={plateNumber} onChangeValue={setPlateNumber} />
+              </div>
+              {(featureFlags ?? DEFAULT_FEATURE_FLAGS).plateScanner && (
+                <Button type="button" variant="secondary" onClick={() => setScannerOpen(true)}>
+                  Scan Plate
+                </Button>
+              )}
+            </div>
+            {arrivalPhoto && (
+              <div className="flex items-center gap-2 text-xs text-[var(--sf-mint)]">
+                <img
+                  src={arrivalPhoto}
+                  alt="Arrival vehicle"
+                  className="w-12 h-9 object-cover rounded-lg border border-[var(--sf-border)]"
+                />
+                <span>Arrival photo attached from plate scan</span>
+              </div>
+            )}
+          </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <Input
@@ -399,6 +430,16 @@ export function StaffRegisterPage() {
           </Button>
         </form>
       </Card>
+
+      <PlateScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onConfirm={(plate, photo) => {
+          setPlateNumber(plate);
+          if (photo) setArrivalPhoto(photo);
+          pushToast({ title: 'Plate filled', description: `Confirm ${plate} and submit.` });
+        }}
+      />
     </div>
   );
 }

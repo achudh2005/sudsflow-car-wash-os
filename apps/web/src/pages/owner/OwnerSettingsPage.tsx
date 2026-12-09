@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DEFAULT_FEATURE_FLAGS, type FeatureFlags } from '@sudsflow/shared';
 import { apiRequest, ApiClientError } from '../../lib/api';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
@@ -32,6 +33,23 @@ export function OwnerSettingsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['settings'],
     queryFn: () => apiRequest<BusinessSettings>('/api/settings'),
+  });
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+
+  const flagMutation = useMutation({
+    mutationFn: (patch: Partial<FeatureFlags>) =>
+      apiRequest<FeatureFlags>('/api/settings/features', {
+        method: 'PUT',
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: (next) => {
+      qc.setQueryData(['feature-flags'], next);
+      pushToast({ title: 'Feature toggle updated' });
+    },
   });
 
   const [businessName, setBusinessName] = useState('');
@@ -191,6 +209,45 @@ export function OwnerSettingsPage() {
             </div>
           </div>
         )}
+      </Card>
+
+      <Card className="space-y-4">
+        <div>
+          <h2 className="font-bold">Features &amp; Modules</h2>
+          <p className="text-xs text-[var(--sf-text-muted)]">
+            Enable or disable studio capabilities without redeploying.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {(
+            [
+              ['plateScanner', 'Number-Plate Scanner at Check-in'],
+              ['smartEta', 'Smart ETA & Delay Predictor'],
+              ['whatsappQuickReplies', 'WhatsApp Quick-Reply Buttons'],
+              ['upiPaymentLinks', 'UPI Payment Links (Razorpay)'],
+              ['washReportCard', 'Digital Wash Report Card'],
+              ['smartUpsell', 'Smart Upsell Suggestions'],
+              ['thermalPrinter', 'Bluetooth Thermal Printer (ESC/POS)'],
+              ['approvalWorkflows', 'Discount & Refund Approvals'],
+              ['staffTargets', 'Staff Daily Targets & Incentives'],
+              ['documentExpiry', 'Vehicle Document Expiry Tracker'],
+            ] as const
+          ).map(([key, label]) => {
+            const flags = featureFlags ?? DEFAULT_FEATURE_FLAGS;
+            return (
+              <div
+                key={key}
+                className="p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)]"
+              >
+                <Switch
+                  label={label}
+                  checked={flags[key]}
+                  onChange={(checked) => flagMutation.mutate({ [key]: checked })}
+                />
+              </div>
+            );
+          })}
+        </div>
       </Card>
     </div>
   );
