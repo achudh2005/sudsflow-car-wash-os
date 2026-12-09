@@ -6,6 +6,7 @@
     { "idx": 1, "version": "7", "when": 1796800000000, "tag": "0001_feature_flags", "breakpoints": true },
     { "idx": 2, "version": "7", "when": 1796800100000, "tag": "0002_smart_eta", "breakpoints": true },
     { "idx": 3, "version": "7", "when": 1796800200000, "tag": "0003_whatsapp_quick_replies", "breakpoints": true },
-    { "idx": 4, "version": "7", "when": 1796800300000, "tag": "0004_payment_links", "breakpoints": true }
+    { "idx": 4, "version": "7", "when": 1796800300000, "tag": "0004_payment_links", "breakpoints": true },
+    { "idx": 5, "version": "7", "when": 1796800400000, "tag": "0005_upsell_rules", "breakpoints": true }
   ]
 }
