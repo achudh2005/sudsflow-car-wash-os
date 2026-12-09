@@ -83,6 +83,8 @@ export const vehicles = pgTable(
     color: varchar('color', { length: 40 }),
     insuranceExpiry: date('insurance_expiry'),
     pucExpiry: date('puc_expiry'),
+    serviceDueDate: date('service_due_date'),
+    fitnessExpiry: date('fitness_expiry'),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -113,4 +115,29 @@ export const bookings = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('bookings_branch_scheduled_idx').on(t.branchId, t.scheduledAt)],
+);
+
+export const docExpiryReminders = pgTable(
+  'doc_expiry_reminders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    docType: varchar('doc_type', { length: 24 }).notNull(),
+    dueDate: date('due_date').notNull(),
+    daysBefore: integer('days_before').notNull(),
+    status: varchar('status', { length: 24 }).default('sent').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('doc_expiry_reminders_lookup_idx').on(t.vehicleId, t.docType, t.dueDate, t.daysBefore),
+  ],
 );

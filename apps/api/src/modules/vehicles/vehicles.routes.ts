@@ -1,9 +1,11 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { PERMISSIONS, createVehicleSchema, updateVehicleSchema } from '@sudsflow/shared';
 import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { vehiclesService } from './vehicles.service.js';
+import { docExpiryService } from './doc-expiry.service.js';
 
 export const vehiclesRouter = Router();
 
@@ -70,6 +72,78 @@ vehiclesRouter.put(
         req.body,
       );
       sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const docDatesSchema = z.object({
+  insuranceExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  pucExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  serviceDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  fitnessExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+vehiclesRouter.get(
+  '/expiring',
+  authenticate,
+  requirePermission(PERMISSIONS.VEHICLES_READ),
+  async (req, res, next) => {
+    try {
+      const withinDays = Number(req.query.withinDays ?? 30);
+      const asOf =
+        typeof req.query.asOfDate === 'string'
+          ? new Date(`${req.query.asOfDate}T00:00:00Z`)
+          : new Date();
+      const items = await docExpiryService.listExpiringVehicles(
+        req.auth!.branchId,
+        Number.isFinite(withinDays) ? withinDays : 30,
+        asOf,
+      );
+      sendSuccess(res, items);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+vehiclesRouter.put(
+  '/:id/documents',
+  authenticate,
+  requirePermission(PERMISSIONS.VEHICLES_WRITE),
+  validateBody(docDatesSchema),
+  async (req, res, next) => {
+    try {
+      const updated = await docExpiryService.updateDocumentDates({
+        vehicleId: String(req.params.id),
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        dates: req.body,
+      });
+      sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+vehiclesRouter.post(
+  '/doc-reminders/run',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  async (req, res, next) => {
+    try {
+      const asOf =
+        typeof req.body?.asOfDate === 'string'
+          ? new Date(`${req.body.asOfDate}T00:00:00Z`)
+          : new Date();
+      const summary = await docExpiryService.runDocExpiryReminders(
+        req.auth!.branchId,
+        req.auth!.userId,
+        asOf,
+      );
+      sendSuccess(res, summary);
     } catch (err) {
       next(err);
     }
