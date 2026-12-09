@@ -258,3 +258,48 @@ export const outboxEvents = pgTable(
   },
   (t) => [index('outbox_events_branch_idx').on(t.branchId)],
 );
+
+export const upsellRules = pgTable(
+  'upsell_rules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    addonId: uuid('addon_id')
+      .notNull()
+      .references(() => serviceAddons.id, { onDelete: 'cascade' }),
+    message: varchar('message', { length: 240 }).notNull(),
+    minDaysSinceWash: integer('min_days_since_wash').default(0).notNull(),
+    vehicleCategory: varchar('vehicle_category', { length: 24 }),
+    promoPricePaise: integer('promo_price_paise'),
+    cooldownDays: integer('cooldown_days').default(30).notNull(),
+    shownCount: integer('shown_count').default(0).notNull(),
+    acceptedCount: integer('accepted_count').default(0).notNull(),
+    declinedCount: integer('declined_count').default(0).notNull(),
+    revenueAddedPaise: integer('revenue_added_paise').default(0).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('upsell_rules_branch_idx').on(t.branchId, t.isActive)],
+);
+
+export const upsellEvents = pgTable(
+  'upsell_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => upsellRules.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    outcome: varchar('outcome', { length: 24 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('upsell_events_customer_idx').on(t.customerId, t.ruleId)],
+);
