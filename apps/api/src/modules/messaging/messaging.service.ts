@@ -1,15 +1,19 @@
+import crypto from 'node:crypto';
 import { and, desc, eq } from 'drizzle-orm';
 import { ORDER_STATUS, ORDER_STATUS_LABELS, normalizePhoneE164, type OrderStatus } from '@sudsflow/shared';
 import { env } from '../../config/env.js';
 import { getDb } from '../../db/index.js';
 import {
+  bookings,
   businessSettings,
   customerConsents,
   customers,
   messageTemplates,
+  reminderJobs,
   serviceOrders,
   vehicles,
   whatsappLogs,
+  whatsappQuickReplyEvents,
 } from '../../db/schema/index.js';
 import { emitBranchEvent } from '../../realtime/socket.js';
 import { Errors } from '../../utils/errors.js';
@@ -375,6 +379,112 @@ export class MessagingService {
       idempotencyKey: `retry_${existing.id}_${Date.now()}`,
       bypassQuietHours: existing.category !== 'marketing',
     });
+  }
+
+  signQuickReplyPayload(params: {
+    branchId: string;
+    customerId: string;
+    action: 'book_now' | 'remind_next_week' | 'stop_messages';
+    nonce?: string;
+  }): string {
+    const data = JSON.stringify({
+      b: params.branchId,
+      c: params.customerId,
+      a: params.action,
+      n: params.nonce ?? crypto.randomBytes(6).toString('hex'),
+    });
+    const encoded = Buffer.from(data, 'utf8').toString('base64url');
+    const sig = crypto.createHmac('sha256', env.COOKIE_SECRET).update(encoded).digest('base64url');
+    return `${encoded}.${sig}`;
+  }
+
+  async handleQuickReply(branchId: string, signedToken: string) {
+    const [encoded, sig] = signedToken.split('.');
+    if (!encoded || !sig) throw Errors.validation('Invalid quick-reply token');
+
+    const expected = crypto.createHmac('sha256', env.COOKIE_SECRET).update(encoded).digest('base64url');
+    if (sig !== expected) throw Errors.forbidden('Invalid quick-reply signature');
+
+    const decoded = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      b: string;
+      c: string;
+      a: 'book_now' | 'remind_next_week' | 'stop_messages';
+    };
+    if (decoded.b !== branchId) throw Errors.forbidden('Cross-branch quick-reply denied');
+
+    const db = getDb();
+    const payloadHash = crypto.createHash('sha256').update(signedToken).digest('hex');
+
+    const [existing] = await db
+      .select()
+      .from(whatsappQuickReplyEvents)
+      .where(eq(whatsappQuickReplyEvents.payloadHash, payloadHash))
+      .limit(1);
+    if (existing) {
+      return { deduplicated: true, action: existing.action };
+    }
+
+    const [customer] = await db
+      .select()
+      .from(customers)
+      .where(and(eq(customers.id, decoded.c), eq(customers.branchId, branchId)))
+      .limit(1);
+    if (!customer) throw Errors.notFound('Customer');
+
+    if (decoded.a === 'book_now') {
+      const tomorrow = new Date(Date.now() + 24 * 3600_000);
+      await db.insert(bookings).values({
+        branchId,
+        customerId: customer.id,
+        scheduledAt: tomorrow,
+        notes: 'Requested via WhatsApp Quick-Reply (Book now)',
+      });
+      emitBranchEvent(branchId, 'booking:requested', { customerId: customer.id, fullName: customer.fullName });
+    } else if (decoded.a === 'remind_next_week') {
+      const nextWeek = new Date(Date.now() + 7 * 86400_000);
+      await db
+        .update(reminderJobs)
+        .set({ scheduledFor: nextWeek })
+        .where(and(eq(reminderJobs.customerId, customer.id), eq(reminderJobs.status, 'scheduled')));
+    } else if (decoded.a === 'stop_messages') {
+      await db
+        .update(customerConsents)
+        .set({ marketingWhatsapp: false, marketingOptOutAt: new Date(), updatedAt: new Date() })
+        .where(eq(customerConsents.customerId, customer.id));
+      await this.sendMessage({
+        branchId,
+        customerId: customer.id,
+        recipientPhone: customer.whatsappNumber,
+        messageType: 'opt_out_confirm',
+        category: 'utility',
+        body: 'You have been opted out of promotional messages from SudsFlow. Reply START anytime to re-enable.',
+        bypassQuietHours: true,
+      });
+    }
+
+    await db.insert(whatsappQuickReplyEvents).values({
+      branchId,
+      customerId: customer.id,
+      action: decoded.a,
+      payloadHash,
+    });
+
+    return { deduplicated: false, action: decoded.a, customerId: customer.id };
+  }
+
+  async getQuickReplyAnalytics(branchId: string) {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(whatsappQuickReplyEvents)
+      .where(eq(whatsappQuickReplyEvents.branchId, branchId));
+
+    return {
+      total: rows.length,
+      bookNow: rows.filter((r) => r.action === 'book_now').length,
+      snoozed: rows.filter((r) => r.action === 'remind_next_week').length,
+      stopped: rows.filter((r) => r.action === 'stop_messages').length,
+    };
   }
 }
 

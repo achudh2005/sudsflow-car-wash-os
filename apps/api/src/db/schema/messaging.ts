@@ -178,6 +178,23 @@ export const notifications = pgTable(
   (t) => [index('notifications_user_read_idx').on(t.userId, t.isRead)],
 );
 
+export const whatsappQuickReplyEvents = pgTable(
+  'whatsapp_quick_reply_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    action: varchar('action', { length: 32 }).notNull(),
+    payloadHash: varchar('payload_hash', { length: 128 }).notNull().unique(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('wa_qr_branch_action_idx').on(t.branchId, t.action)],
+);
+
 export const notificationPreferences = pgTable(
   'notification_preferences',
   {

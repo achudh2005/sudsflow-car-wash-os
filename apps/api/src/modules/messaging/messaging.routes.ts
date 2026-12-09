@@ -61,6 +61,53 @@ whatsappRouter.post(
   },
 );
 
+whatsappRouter.post(
+  '/quick-reply/sign',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  (req, res) => {
+    const { customerId, action } = req.body as {
+      customerId: string;
+      action: 'book_now' | 'remind_next_week' | 'stop_messages';
+    };
+    const token = messagingService.signQuickReplyPayload({
+      branchId: req.auth!.branchId,
+      customerId,
+      action,
+    });
+    sendSuccess(res, { token });
+  },
+);
+
+whatsappRouter.post(
+  '/quick-reply',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  async (req, res, next) => {
+    try {
+      const { token } = req.body as { token: string };
+      const result = await messagingService.handleQuickReply(req.auth!.branchId, token);
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+whatsappRouter.get(
+  '/quick-reply-analytics',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  async (req, res, next) => {
+    try {
+      const stats = await messagingService.getQuickReplyAnalytics(req.auth!.branchId);
+      sendSuccess(res, stats);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 whatsappRouter.get(
   '/templates',
   authenticate,
