@@ -34,6 +34,7 @@ import { complaintsRouter } from './modules/complaints/complaints.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
 import { aiRouter } from './modules/ai/ai.routes.js';
 import { branchesRouter } from './modules/branches/branches.routes.js';
+import { approvalsRouter } from './modules/approvals/approvals.routes.js';
 import { financeService } from './modules/finance/finance.service.js';
 import { peopleService } from './modules/people/people.service.js';
 import { sendSuccess } from './utils/response.js';
@@ -111,6 +112,7 @@ export function createApp() {
   app.use('/api/reports', reportsRouter);
   app.use('/api/ai', aiRouter);
   app.use('/api/branches', branchesRouter);
+  app.use('/api/approvals', approvalsRouter);
   app.use('/api', financeRouter);
 
   app.get(
