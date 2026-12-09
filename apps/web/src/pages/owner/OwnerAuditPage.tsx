@@ -1,7 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import { formatDateIST } from '@sudsflow/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  formatDateIST,
+  formatINRFromPaise,
+  type FeatureFlags,
+} from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
-import { Badge, Card, EmptyState, ErrorState } from '../../components/carwash/ui';
+import { useToastStore } from '../../stores/useToastStore';
+import { Badge, Button, Card, EmptyState, ErrorState } from '../../components/carwash/ui';
 import { SoapSkeleton } from '../../components/carwash/WashLoaders';
 
 interface AuditRow {
@@ -14,7 +20,84 @@ interface AuditRow {
   createdAt: string;
 }
 
+interface ApprovalItem {
+  id: string;
+  requestType: string;
+  amountPaise: number;
+  discountPercent: number;
+  reason: string;
+  status: string;
+  createdAt: string;
+}
+
+interface IntegrityAlertItem {
+  id: string;
+  alertType: string;
+  severity: string;
+  summary: string;
+  status: string;
+  reviewNote: string | null;
+  createdAt: string;
+}
+
 export function OwnerAuditPage() {
+  const qc = useQueryClient();
+  const pushToast = useToastStore((s) => s.push);
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const approvalsEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).approvalWorkflows;
+
+  const { data: approvals } = useQuery({
+    queryKey: ['approvals'],
+    queryFn: () => apiRequest<ApprovalItem[]>('/api/approvals'),
+    enabled: approvalsEnabled,
+  });
+
+  const { data: alerts } = useQuery({
+    queryKey: ['integrity-alerts'],
+    queryFn: () => apiRequest<IntegrityAlertItem[]>('/api/approvals/integrity-alerts'),
+    enabled: approvalsEnabled,
+  });
+
+  const decideMutation = useMutation({
+    mutationFn: (vars: { id: string; decision: 'approved' | 'rejected' }) =>
+      apiRequest(`/api/approvals/${vars.id}/decide`, {
+        method: 'POST',
+        body: JSON.stringify({ decision: vars.decision }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['approvals'] });
+      pushToast({ title: 'Approval updated', variant: 'success' });
+    },
+  });
+
+  const scanMutation = useMutation({
+    mutationFn: () => apiRequest<IntegrityAlertItem[]>('/api/approvals/integrity-alerts/scan', { method: 'POST' }),
+    onSuccess: (created) => {
+      void qc.invalidateQueries({ queryKey: ['integrity-alerts'] });
+      pushToast({
+        title: 'Integrity scan complete',
+        description: `${created.length} new alert(s) flagged.`,
+        variant: 'default',
+      });
+    },
+  });
+
+  const reviewAlertMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/api/approvals/integrity-alerts/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ note: 'Reviewed by owner' }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['integrity-alerts'] });
+      pushToast({ title: 'Alert marked reviewed', variant: 'success' });
+    },
+  });
+
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['audit-logs'],
     queryFn: () => apiRequest<AuditRow[]>('/api/audit?limit=100'),
@@ -29,6 +112,107 @@ export function OwnerAuditPage() {
           Every login, employee change, and settings update is permanently recorded.
         </p>
       </div>
+
+      {approvalsEnabled && (
+        <div className="grid lg:grid-cols-2 gap-4">
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold">Discount, Void &amp; Refund Approvals</h2>
+              <Badge variant="aqua">
+                {(approvals ?? []).filter((a) => a.status === 'pending').length} pending
+              </Badge>
+            </div>
+            {(approvals ?? []).length === 0 ? (
+              <p className="text-xs text-[var(--sf-text-muted)]">No approval requests recorded.</p>
+            ) : (
+              <div className="space-y-2">
+                {(approvals ?? []).slice(0, 8).map((a) => (
+                  <div
+                    key={a.id}
+                    className="p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold uppercase">
+                        {a.requestType.replace('_', ' ')} ·{' '}
+                        {a.discountPercent > 0 ? `${a.discountPercent}%` : formatINRFromPaise(a.amountPaise)}
+                      </div>
+                      <div className="text-xs text-[var(--sf-text-muted)]">{a.reason}</div>
+                    </div>
+                    {a.status === 'pending' ? (
+                      <div className="flex gap-1.5">
+                        <Button
+                          size="sm"
+                          onClick={() => decideMutation.mutate({ id: a.id, decision: 'approved' })}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => decideMutation.mutate({ id: a.id, decision: 'rejected' })}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    ) : (
+                      <Badge variant={a.status === 'approved' ? 'mint' : 'coral'}>{a.status}</Badge>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold">Integrity Monitor</h2>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={scanMutation.isPending}
+                onClick={() => scanMutation.mutate()}
+              >
+                Run Integrity Scan
+              </Button>
+            </div>
+            {(alerts ?? []).length === 0 ? (
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                No anomalies flagged. Run a scan to check cash drawer variances, voids, and discounts.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {(alerts ?? []).slice(0, 8).map((al) => (
+                  <div
+                    key={al.id}
+                    className="p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant={al.severity === 'high' ? 'coral' : 'gold'}>
+                          {al.severity}
+                        </Badge>
+                        <span className="text-xs font-semibold">{al.alertType.replace('_', ' ')}</span>
+                      </div>
+                      <div className="text-xs text-[var(--sf-text-muted)]">{al.summary}</div>
+                    </div>
+                    {al.status === 'open' ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => reviewAlertMutation.mutate(al.id)}
+                      >
+                        Mark Reviewed
+                      </Button>
+                    ) : (
+                      <Badge variant="mint">Reviewed</Badge>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="space-y-2">

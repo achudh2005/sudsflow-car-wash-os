@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-08-approvals-integrity] - Discount, Void & Refund Approvals + Integrity Monitor
+
+### Added
+- `approval_requests` and `integrity_alerts` migration (`0006_approvals_integrity.sql`), RBAC-protected `/api/approvals` workflow, expiration handling, and owner-only integrity anomaly scanner (`cash_variance`, `frequent_voids`, `high_discount_rate`).
+- Approvals & Integrity Monitor dashboard panels in `OwnerAuditPage.tsx`.
+- Integration tests in `apps/api/src/__tests__/approvals-integrity.test.ts`.
+
 ## [feat-07-thermal-printer] - Bluetooth Thermal Printer Support (ESC/POS)
 
 ### Added

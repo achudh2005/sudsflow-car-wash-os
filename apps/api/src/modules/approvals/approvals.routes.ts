@@ -37,8 +37,8 @@ approvalsRouter.get('/thresholds', (_req, res) => {
 approvalsRouter.get('/', async (req, res, next) => {
   try {
     const canApprove =
-      req.auth!.permissions.has(PERMISSIONS.FINANCE_APPROVE_REFUND) ||
-      req.auth!.permissions.has(PERMISSIONS.AUDIT_VIEW);
+      req.auth!.permissions.has(PERMISSIONS.PAYMENTS_REFUND) ||
+      req.auth!.permissions.has(PERMISSIONS.AUDIT_READ);
     const items = await approvalsService.listRequests({
       branchId: req.auth!.branchId,
       userId: req.auth!.userId,
@@ -65,7 +65,7 @@ approvalsRouter.post('/', validateBody(createApprovalSchema), async (req, res, n
 
 approvalsRouter.post(
   '/:id/decide',
-  requirePermission(PERMISSIONS.FINANCE_APPROVE_REFUND),
+  requirePermission(PERMISSIONS.PAYMENTS_REFUND),
   validateBody(decideApprovalSchema),
   async (req, res, next) => {
     try {
@@ -86,7 +86,7 @@ approvalsRouter.post(
 // Owner-only Integrity Monitor
 approvalsRouter.get(
   '/integrity-alerts',
-  requirePermission(PERMISSIONS.AUDIT_VIEW),
+  requirePermission(PERMISSIONS.AUDIT_READ),
   async (req, res, next) => {
     try {
       if (req.auth!.roleSlug !== 'owner') {
@@ -102,7 +102,7 @@ approvalsRouter.get(
 
 approvalsRouter.post(
   '/integrity-alerts/scan',
-  requirePermission(PERMISSIONS.AUDIT_VIEW),
+  requirePermission(PERMISSIONS.AUDIT_READ),
   async (req, res, next) => {
     try {
       if (req.auth!.roleSlug !== 'owner') {
@@ -121,7 +121,7 @@ approvalsRouter.post(
 
 approvalsRouter.post(
   '/integrity-alerts/:id/review',
-  requirePermission(PERMISSIONS.AUDIT_VIEW),
+  requirePermission(PERMISSIONS.AUDIT_READ),
   validateBody(reviewAlertSchema),
   async (req, res, next) => {
     try {
