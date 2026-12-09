@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { formatDateIST, formatINRFromPaise } from '@sudsflow/shared';
+import { formatDateIST, formatEscPosReceipt, formatINRFromPaise } from '@sudsflow/shared';
 import { shareOrDownloadTextFile } from '../../lib/native';
+import { getSavedPrinter, printEscPosOrQueue } from '../../lib/printer';
 import { Badge, Button, Modal } from './ui';
 
 export interface InvoiceDetailPayload {
@@ -48,6 +49,7 @@ export function InvoicePrintModal({
   detail: InvoiceDetailPayload | null;
 }) {
   const [format, setFormat] = useState<'a4' | 'thermal80' | 'thermal58'>('a4');
+  const [thermalStatus, setThermalStatus] = useState<string | null>(null);
 
   if (!detail) return null;
 
@@ -84,6 +86,40 @@ export function InvoicePrintModal({
     });
   };
 
+  const handleThermalPrint = async () => {
+    const saved = getSavedPrinter();
+    const width = format === 'thermal58' ? '58mm' : saved?.paperWidth ?? '80mm';
+    const esc = formatEscPosReceipt({
+      businessName,
+      gstin: detail.settings?.gstin,
+      addressLine: detail.settings?.addressLine1,
+      invoiceNumber: detail.invoice.invoiceNumber,
+      issuedAtText: formatDateIST(detail.invoice.issuedAt),
+      customerName: detail.customer.fullName,
+      customerPhone: detail.customer.phone,
+      plateFormatted: detail.vehicle.plateFormatted,
+      items: detail.items.map((it) => ({
+        description: it.description,
+        quantity: it.quantity,
+        totalPaise: it.totalPaise,
+      })),
+      subtotalPaise: detail.invoice.subtotalPaise,
+      cgstPaise: detail.invoice.cgstPaise,
+      sgstPaise: detail.invoice.sgstPaise,
+      totalPaise: detail.invoice.totalPaise,
+      paidPaise: detail.invoice.paidPaise,
+      upiUri: detail.upiUri,
+      paperWidth: width,
+    });
+    const res = await printEscPosOrQueue({
+      title: `Receipt ${detail.invoice.invoiceNumber}`,
+      filename: `${detail.invoice.invoiceNumber}-${width}.txt`,
+      previewText: esc.previewText,
+      bytes: esc.bytes,
+    });
+    setThermalStatus(res.message);
+  };
+
   return (
     <Modal open={open} onClose={onClose} title={`Invoice ${detail.invoice.invoiceNumber}`}>
       <div className="space-y-4">
@@ -107,6 +143,9 @@ export function InvoicePrintModal({
             ))}
           </div>
           <div className="flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void handleThermalPrint()}>
+              Thermal Print (ESC/POS)
+            </Button>
             <Button size="sm" variant="secondary" onClick={() => void handleDownloadText()}>
               Share / Save
             </Button>
@@ -115,6 +154,11 @@ export function InvoicePrintModal({
             </Button>
           </div>
         </div>
+        {thermalStatus && (
+          <div className="text-xs text-[var(--sf-text-muted)] px-3 py-2 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)]">
+            {thermalStatus}
+          </div>
+        )}
 
         <div
           className={`mx-auto rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-raised)] p-5 space-y-4 ${

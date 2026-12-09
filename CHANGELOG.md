@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-07-thermal-printer] - Bluetooth Thermal Printer Support (ESC/POS)
+
+### Added
+- 58mm/80mm ESC/POS thermal layout generator (`formatEscPosTokenSlip`, `formatEscPosKeyTag`, `formatEscPosReceipt`, `formatEscPosTestPrint`) with QR codes and rupee formatting in `@sudsflow/shared`.
+- Web Bluetooth printer pairing, saved default printer config, and offline print queue (`apps/web/src/lib/printer.ts`).
+- Bluetooth Thermal Printer pairing & Test Print preview card in `OwnerSettingsPage` and ESC/POS Thermal Print button in `InvoicePrintModal`.
+
 ## [feat-06-smart-upsell] - Smart Upsell Suggestions at Check-in
 
 ### Added
