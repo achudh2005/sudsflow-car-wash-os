@@ -35,5 +35,22 @@ export const updateBusinessSettingsSchema = z.object({
   dailyReportTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
 });
 
+export const featureFlagsSchema = z.object({
+  plateScanner: z.boolean().default(true),
+  smartEta: z.boolean().default(true),
+  whatsappQuickReplies: z.boolean().default(true),
+  upiPaymentLinks: z.boolean().default(false),
+  washReportCard: z.boolean().default(true),
+  smartUpsell: z.boolean().default(true),
+  thermalPrinter: z.boolean().default(false),
+  approvalWorkflows: z.boolean().default(true),
+  staffTargets: z.boolean().default(true),
+  documentExpiry: z.boolean().default(true),
+});
+
+export type FeatureFlags = z.infer<typeof featureFlagsSchema>;
+
+export const DEFAULT_FEATURE_FLAGS: FeatureFlags = featureFlagsSchema.parse({});
+
 export type UpdateBusinessSettingsInput = z.infer<typeof updateBusinessSettingsSchema>;
 export type OpeningHoursDay = z.infer<typeof openingHoursDaySchema>;

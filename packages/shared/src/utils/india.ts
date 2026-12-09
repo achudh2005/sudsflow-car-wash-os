@@ -3,7 +3,7 @@
  * All money is strictly integer paise (never floating-point rupees).
  */
 
-const STANDARD_PLATE_REGEX = /^([A-Z]{2})(\d{2})([A-Z]{1,3})(\d{1,4})$/;
+const STANDARD_PLATE_REGEX = /^([A-Z]{2})(\d{1,2})([A-Z]{1,3})(\d{1,4})$/;
 const BH_PLATE_REGEX = /^(\d{2})(BH)(\d{4})([A-Z]{1,2})$/;
 const OLD_PLATE_REGEX = /^([A-Z]{2,3})(\d{1,4})$/;
 
@@ -44,6 +44,105 @@ export function formatIndianPlate(raw: string): string {
     return `${old[1]} ${old[2]}`;
   }
   return norm;
+}
+
+export interface PlateScanCandidate {
+  plate: string;
+  formatted: string;
+  valid: boolean;
+  confidence: number;
+  confusionAlternatives: string[];
+}
+
+const CONFUSION_MAP: Record<string, string> = {
+  O: '0',
+  '0': 'O',
+  I: '1',
+  '1': 'I',
+  B: '8',
+  '8': 'B',
+  S: '5',
+  '5': 'S',
+  Z: '2',
+  '2': 'Z',
+};
+
+function generateConfusionAlternatives(norm: string): string[] {
+  const alts = new Set<string>();
+  for (let i = 0; i < norm.length; i++) {
+    const ch = norm[i]!;
+    const swap = CONFUSION_MAP[ch];
+    if (swap) {
+      const candidate = norm.slice(0, i) + swap + norm.slice(i + 1);
+      if (isValidIndianPlate(candidate) && candidate !== norm) {
+        alts.add(formatIndianPlate(candidate));
+      }
+    }
+  }
+  return Array.from(alts).slice(0, 4);
+}
+
+/**
+ * Extracts and ranks Indian vehicle plate candidates from noisy/multi-line OCR text.
+ */
+export function parseScannedPlateText(rawText: string): {
+  candidates: PlateScanCandidate[];
+  bestMatch: string | null;
+} {
+  const cleaned = rawText
+    .toUpperCase()
+    .replace(/\bIND\b/g, ' ')
+    .replace(/[^A-Z0-9\n\s-]/g, ' ');
+
+  const lines = cleaned
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const rawTokens = new Set<string>();
+  for (const line of lines) {
+    rawTokens.add(line);
+  }
+  if (lines.length >= 2) {
+    for (let i = 0; i < lines.length - 1; i++) {
+      rawTokens.add(`${lines[i]}${lines[i + 1]}`);
+    }
+  }
+  const joinedAll = lines.join('');
+  if (joinedAll) rawTokens.add(joinedAll);
+
+  const regexMatches = cleaned.replace(/[\s\n-]+/g, '').match(/(?:[A-Z]{2}\d{2}[A-Z]{1,3}\d{1,4}|\d{2}BH\d{4}[A-Z]{1,2})/g);
+  if (regexMatches) {
+    for (const m of regexMatches) rawTokens.add(m);
+  }
+
+  const seen = new Set<string>();
+  const candidates: PlateScanCandidate[] = [];
+
+  for (const token of rawTokens) {
+    const norm = normalizeIndianPlate(token);
+    if (norm.length < 4 || norm.length > 13 || seen.has(norm)) continue;
+    seen.add(norm);
+    const valid = isValidIndianPlate(norm);
+    const isModern = STANDARD_PLATE_REGEX.test(norm) || BH_PLATE_REGEX.test(norm);
+    const formatted = formatIndianPlate(norm);
+    const confusionAlternatives = generateConfusionAlternatives(norm);
+    const confidence = isModern ? 0.95 : valid ? 0.78 : confusionAlternatives.length > 0 ? 0.65 : 0.3;
+    candidates.push({ plate: norm, formatted, valid, confidence, confusionAlternatives });
+  }
+
+  candidates.sort(
+    (a, b) =>
+      Number(b.valid) - Number(a.valid) ||
+      b.confidence - a.confidence ||
+      b.plate.length - a.plate.length,
+  );
+  const best = candidates.find((c) => c.valid) ?? candidates[0] ?? null;
+
+  return {
+    candidates: candidates.slice(0, 5),
+    bestMatch: best ? best.formatted : null,
+  };
 }
 
 /**
