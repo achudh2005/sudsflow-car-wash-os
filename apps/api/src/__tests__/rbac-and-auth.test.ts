@@ -140,5 +140,25 @@ describe('Phase 1 API: Health, Public, Auth, RBAC & Audit', () => {
       .send({ tagline: 'Kerala’s cleanest studio finish.' });
     expect(settingsRes.status).toBe(200);
     expect(settingsRes.body.data.tagline).toBe('Kerala’s cleanest studio finish.');
+
+    const staffReadFeatures = await request(app)
+      .get('/api/settings/features')
+      .set('Authorization', `Bearer ${staffToken}`);
+    expect(staffReadFeatures.status).toBe(200);
+    expect(staffReadFeatures.body.data.plateScanner).toBe(true);
+
+    const staffWriteFeatures = await request(app)
+      .put('/api/settings/features')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ plateScanner: false });
+    expect(staffWriteFeatures.status).toBe(403);
+
+    const ownerWriteFeatures = await request(app)
+      .put('/api/settings/features')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ plateScanner: false, upiPaymentLinks: true });
+    expect(ownerWriteFeatures.status).toBe(200);
+    expect(ownerWriteFeatures.body.data.plateScanner).toBe(false);
+    expect(ownerWriteFeatures.body.data.upiPaymentLinks).toBe(true);
   });
 });
