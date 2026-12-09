@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-02-smart-eta] - Smart ETA & Delay Predictor
+
+### Added
+- Learned median Smart ETA engine (`computeSmartEta`, `evaluateDelaySeverity`) with `<20` sample cold-start fallback (`packages/shared`).
+- `service_orders.delay_alert_sent_at` migration (`0002_smart_eta.sql`), `GET /api/orders/eta-accuracy`, and idempotent `POST /api/orders/check-delays` (`eta.service.ts`).
+- Smart ETA Accuracy Report & Delay Scan controls in `OwnerReportsPage.tsx`.
+
 ## [feat-01-plate-scanner] - Number-Plate Scanner & Feature Flags
 
 ### Added
