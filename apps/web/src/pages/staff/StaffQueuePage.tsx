@@ -22,6 +22,13 @@ interface OrderRow {
   packageName: string;
 }
 
+const WASHING_STATUSES = new Set<OrderStatus>([
+  ORDER_STATUS.WASHING_STARTED,
+  ORDER_STATUS.EXTERIOR_CLEANING,
+  ORDER_STATUS.INTERIOR_CLEANING,
+  ORDER_STATUS.WASHING_COMPLETED,
+]);
+
 const NEXT_STEP: Partial<Record<OrderStatus, { next: OrderStatus; label: string }>> = {
   received: { next: ORDER_STATUS.WASHING_STARTED, label: 'Start Wash' },
   waiting: { next: ORDER_STATUS.WASHING_STARTED, label: 'Start Wash' },
@@ -35,8 +42,9 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [search, setSearch] = useState('');
+  const [stageFilter, setStageFilter] = useState<'all' | 'waiting' | 'washing' | 'qc' | 'ready'>('all');
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ['orders', mineOnly ? 'mine' : 'all', search],
     queryFn: () =>
       apiRequest<OrderRow[]>(
@@ -88,6 +96,27 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
   });
 
   const activeOrders = (data ?? []).filter((o) => o.status !== ORDER_STATUS.DELIVERED);
+  const stageCounts = {
+    all: activeOrders.length,
+    waiting: activeOrders.filter(
+      (o) => o.status === ORDER_STATUS.RECEIVED || o.status === ORDER_STATUS.WAITING,
+    ).length,
+    washing: activeOrders.filter((o) => WASHING_STATUSES.has(o.status)).length,
+    qc: activeOrders.filter((o) => o.status === ORDER_STATUS.QUALITY_CHECK).length,
+    ready: activeOrders.filter((o) => o.status === ORDER_STATUS.READY_FOR_PICKUP).length,
+  };
+
+  const visibleOrders = activeOrders.filter((o) => {
+    if (stageFilter === 'waiting') {
+      return o.status === ORDER_STATUS.RECEIVED || o.status === ORDER_STATUS.WAITING;
+    }
+    if (stageFilter === 'washing') {
+      return WASHING_STATUSES.has(o.status);
+    }
+    if (stageFilter === 'qc') return o.status === ORDER_STATUS.QUALITY_CHECK;
+    if (stageFilter === 'ready') return o.status === ORDER_STATUS.READY_FOR_PICKUP;
+    return true;
+  });
 
   return (
     <div className="max-w-2xl mx-auto space-y-5">
@@ -95,9 +124,14 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
         <h1 className="text-2xl font-extrabold tracking-tight">
           {mineOnly ? 'My Assigned Jobs' : 'Vehicle Queue'}
         </h1>
-        <Link to="/staff/register">
-          <Button size="sm">+ Check-In</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="secondary" loading={isFetching && !isLoading} onClick={() => void refetch()}>
+            Refresh
+          </Button>
+          <Link to="/staff/register">
+            <Button size="sm">+ Check-In</Button>
+          </Link>
+        </div>
       </div>
 
       <Input
@@ -106,6 +140,27 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
         onChange={(e) => setSearch(e.target.value)}
       />
 
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter queue by stage">
+        {(
+          [
+            ['all', `All (${stageCounts.all})`],
+            ['waiting', `Waiting (${stageCounts.waiting})`],
+            ['washing', `Washing (${stageCounts.washing})`],
+            ['qc', `QC (${stageCounts.qc})`],
+            ['ready', `Ready (${stageCounts.ready})`],
+          ] as const
+        ).map(([key, label]) => (
+          <Button
+            key={key}
+            size="sm"
+            variant={stageFilter === key ? 'primary' : 'secondary'}
+            onClick={() => setStageFilter(key)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+
       {isLoading ? (
         <div className="space-y-3">
           <SoapSkeleton className="h-28 rounded-2xl" />
@@ -113,10 +168,10 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
         </div>
       ) : isError ? (
         <ErrorState message="Could not load vehicle queue." onRetry={() => refetch()} />
-      ) : activeOrders.length === 0 ? (
+      ) : visibleOrders.length === 0 ? (
         <EmptyState
-          title="No active vehicles in queue"
-          description="No cars in the bay yet. Perfect time for a coffee."
+          title="No matching vehicles in queue"
+          description="No cars in this stage yet. Perfect time for a quick check."
           action={
             <Link to="/staff/register">
               <Button size="sm">Register Vehicle</Button>
@@ -125,7 +180,7 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
         />
       ) : (
         <div className="space-y-3">
-          {activeOrders.map((order) => {
+          {visibleOrders.map((order) => {
             const step = NEXT_STEP[order.status];
             return (
               <Card key={order.id} className="space-y-3">
