@@ -179,3 +179,33 @@ export const cashDrawerSessions = pgTable(
   },
   (t) => [index('cash_drawer_branch_idx').on(t.branchId)],
 );
+
+export const paymentLinks = pgTable(
+  'payment_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    provider: varchar('provider', { length: 24 }).default('mock').notNull(),
+    providerLinkId: varchar('provider_link_id', { length: 120 }).notNull().unique(),
+    shortUrl: text('short_url').notNull(),
+    amountPaise: integer('amount_paise').notNull(),
+    feePaise: integer('fee_paise').default(0).notNull(),
+    status: varchar('status', { length: 24 }).default('created').notNull(),
+    webhookEventId: varchar('webhook_event_id', { length: 120 }),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('payment_links_branch_status_idx').on(t.branchId, t.status)],
+);

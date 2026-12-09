@@ -10,6 +10,7 @@ import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { financeService } from './finance.service.js';
+import { paymentLinksService } from './payment-links.service.js';
 
 export const financeRouter = Router();
 
@@ -200,6 +201,89 @@ financeRouter.post(
         Number(req.body?.countedCashPaise ?? 0),
       );
       sendSuccess(res, session);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+financeRouter.get(
+  '/payment-links',
+  authenticate,
+  requirePermission(PERMISSIONS.FINANCE_REPORTS),
+  async (req, res, next) => {
+    try {
+      const data = await paymentLinksService.listAndReconcile(req.auth!.branchId);
+      sendSuccess(res, data);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+financeRouter.post(
+  '/payment-links/invoice/:invoiceId',
+  authenticate,
+  requirePermission(PERMISSIONS.PAYMENTS_RECORD),
+  async (req, res, next) => {
+    try {
+      const data = await paymentLinksService.createForInvoice(
+        req.auth!.branchId,
+        req.auth!.userId,
+        String(req.params.invoiceId),
+      );
+      sendSuccess(res, data, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+financeRouter.post('/payment-links/webhook', async (req, res, next) => {
+  try {
+    const signature = String(req.get('x-razorpay-signature') ?? '');
+    const rawBody = JSON.stringify(req.body ?? {});
+    const { eventId, providerLinkId, status, amountPaise, feePaise } = req.body as {
+      eventId: string;
+      providerLinkId: string;
+      status: 'paid' | 'expired' | 'failed';
+      amountPaise?: number;
+      feePaise?: number;
+    };
+    const result = await paymentLinksService.handleWebhook({
+      signature,
+      rawBody,
+      eventId,
+      providerLinkId,
+      status,
+      amountPaise,
+      feePaise,
+    });
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+financeRouter.post(
+  '/payment-links/:providerLinkId/simulate-paid',
+  authenticate,
+  requirePermission(PERMISSIONS.PAYMENTS_RECORD),
+  async (req, res, next) => {
+    try {
+      const payload = {
+        eventId: `sim_evt_${Date.now()}`,
+        providerLinkId: String(req.params.providerLinkId),
+        status: 'paid' as const,
+      };
+      const rawBody = JSON.stringify(payload);
+      const signature = paymentLinksService.signWebhookPayload(rawBody);
+      const result = await paymentLinksService.handleWebhook({
+        ...payload,
+        signature,
+        rawBody,
+      });
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }
