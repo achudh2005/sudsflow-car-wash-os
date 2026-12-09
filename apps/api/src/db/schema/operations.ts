@@ -100,6 +100,7 @@ export const serviceOrders = pgTable(
       .notNull(),
     valuablesChecklist: jsonb('valuables_checklist').$type<string[]>().default([]).notNull(),
     estimatedReadyAt: timestamp('estimated_ready_at', { withTimezone: true }),
+    delayAlertSentAt: timestamp('delay_alert_sent_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     statusToken: varchar('status_token', { length: 64 }).notNull().unique(),
