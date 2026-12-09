@@ -16,6 +16,7 @@ import { AboutPage } from './pages/public/AboutPage';
 import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage';
 import { NotFoundPage, PermissionDeniedPage } from './pages/public/StatusFallbackPages';
 import { CustomerStatusPage } from './pages/public/CustomerStatusPage';
+import { WashReportCardPage } from './pages/public/WashReportCardPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
@@ -138,6 +139,7 @@ export function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/status/:token" element={<CustomerStatusPage />} />
+          <Route path="/report-card/:token" element={<WashReportCardPage />} />
           <Route path="/design" element={<DesignSystemPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
