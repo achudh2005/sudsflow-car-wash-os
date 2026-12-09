@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatINRFromPaise, rupeesToPaise } from '@sudsflow/shared';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  formatINRFromPaise,
+  rupeesToPaise,
+  type FeatureFlags,
+} from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useToastStore } from '../../stores/useToastStore';
-import { Badge, Button, Card, Input, Modal } from '../../components/carwash/ui';
+import { Badge, Button, Card, Input, Modal, Switch } from '../../components/carwash/ui';
 
 interface PerformanceRow {
   employeeId: string;
@@ -28,6 +33,58 @@ export function OwnerPeoplePage() {
   const [selectedEmpId, setSelectedEmpId] = useState('');
   const [amountRupees, setAmountRupees] = useState('16500');
   const [txType, setTxType] = useState<'salary' | 'advance' | 'commission'>('salary');
+  const [targetCars, setTargetCars] = useState('8');
+  const [extraBonusRupees, setExtraBonusRupees] = useState('50');
+  const [zeroReworkRupees, setZeroReworkRupees] = useState('150');
+  const [showScoreboard, setShowScoreboard] = useState(false);
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const targetsEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).staffTargets;
+
+  const { data: payouts } = useQuery({
+    queryKey: ['incentive-payouts'],
+    queryFn: () =>
+      apiRequest<
+        Array<{
+          id: string;
+          employeeId: string;
+          targetDate: string;
+          amountPaise: number;
+          status: string;
+        }>
+      >('/api/people/incentives/payouts'),
+    enabled: targetsEnabled,
+  });
+
+  const saveTargetMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/api/people/targets', {
+        method: 'POST',
+        body: JSON.stringify({
+          periodType: 'daily',
+          targetCars: Number(targetCars) || 8,
+          bonusPerExtraCarPaise: rupeesToPaise(extraBonusRupees),
+          zeroReworkBonusPaise: rupeesToPaise(zeroReworkRupees),
+          showScoreboardToStaff: showScoreboard,
+        }),
+      }),
+    onSuccess: () => {
+      pushToast({ title: 'Daily target & incentive rule saved', variant: 'success' });
+    },
+  });
+
+  const approvePayoutMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/api/people/incentives/payouts/${id}/approve`, { method: 'POST' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['incentive-payouts'] });
+      void qc.invalidateQueries({ queryKey: ['salary-transactions'] });
+      pushToast({ title: 'Incentive approved & posted to salary', variant: 'success' });
+    },
+  });
 
   const { data: perf } = useQuery({
     queryKey: ['people-performance'],
@@ -112,6 +169,77 @@ export function OwnerPeoplePage() {
           ))}
         </div>
       </Card>
+
+      {targetsEnabled && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-sm">Daily Targets &amp; Incentive Rules</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Configure car wash targets, zero-rework bonuses, and scoreboard visibility.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              loading={saveTargetMutation.isPending}
+              onClick={() => saveTargetMutation.mutate()}
+            >
+              Save Target Rule
+            </Button>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <Input
+              label="Daily Target (Cars)"
+              type="number"
+              value={targetCars}
+              onChange={(e) => setTargetCars(e.target.value)}
+            />
+            <Input
+              label="Bonus / Extra Car (₹)"
+              type="number"
+              value={extraBonusRupees}
+              onChange={(e) => setExtraBonusRupees(e.target.value)}
+            />
+            <Input
+              label="Zero-Rework Bonus (₹)"
+              type="number"
+              value={zeroReworkRupees}
+              onChange={(e) => setZeroReworkRupees(e.target.value)}
+            />
+          </div>
+          <Switch
+            label="Show team scoreboard rankings to staff"
+            checked={showScoreboard}
+            onChange={setShowScoreboard}
+          />
+          {(payouts ?? []).length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-[var(--sf-border)]">
+              <div className="text-xs font-bold">Incentive Payout Approvals</div>
+              {(payouts ?? []).slice(0, 6).map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between text-xs py-1.5"
+                >
+                  <span>
+                    {p.targetDate} · {formatINRFromPaise(p.amountPaise)}
+                  </span>
+                  {p.status === 'pending' ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => approvePayoutMutation.mutate(p.id)}
+                    >
+                      Approve &amp; Post
+                    </Button>
+                  ) : (
+                    <Badge variant="mint">{p.status}</Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Record Salary / Advance">
         <form onSubmit={(e) => payMutation.mutate(e)} className="space-y-4">

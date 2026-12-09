@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ORDER_STATUS_LABELS, type OrderStatus } from '@sudsflow/shared';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  ORDER_STATUS_LABELS,
+  formatINRFromPaise,
+  type FeatureFlags,
+  type OrderStatus,
+} from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useRealtimeSync } from '../../hooks/useRealtimeSync';
@@ -15,9 +21,35 @@ interface StaffOrder {
   bayNumber: string | null;
 }
 
+interface LiveTargetData {
+  myProgress: {
+    carsCredited: number;
+    targetCars: number;
+    reworkCount: number;
+    totalIncentivePaise: number;
+    targetHit: boolean;
+  };
+  teamTotals: {
+    completedCarsToday: number;
+    teamTargetCars: number;
+  };
+}
+
 export function StaffDashboardPage() {
   const user = useAuthStore((s) => s.user);
   const { isOnline, pendingCount } = useRealtimeSync();
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const targetsEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).staffTargets;
+
+  const { data: liveTargets } = useQuery({
+    queryKey: ['targets-live'],
+    queryFn: () => apiRequest<LiveTargetData>('/api/people/targets/live'),
+    enabled: targetsEnabled,
+  });
 
   const { data: myJobs } = useQuery({
     queryKey: ['orders', 'mine'],
@@ -49,6 +81,39 @@ export function StaffDashboardPage() {
           Quick Vehicle Check-In
         </Button>
       </Link>
+
+      {targetsEnabled && liveTargets?.myProgress && (
+        <Card className="flex items-center justify-between gap-4 border-[var(--sf-aqua)]/40 bg-[var(--sf-aqua-glow)]/15">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold">My Daily Target</span>
+              {liveTargets.myProgress.targetHit && (
+                <Badge variant="mint">Target Hit!</Badge>
+              )}
+            </div>
+            <div className="text-xs text-[var(--sf-text-muted)] mt-1">
+              {liveTargets.myProgress.carsCredited} / {liveTargets.myProgress.targetCars} cars · Team:{' '}
+              {liveTargets.teamTotals.completedCarsToday}/{liveTargets.teamTotals.teamTargetCars}
+            </div>
+            {liveTargets.myProgress.totalIncentivePaise > 0 && (
+              <div className="text-xs font-bold text-[var(--sf-mint)] mt-1 tabular-nums">
+                Est. Incentive: {formatINRFromPaise(liveTargets.myProgress.totalIncentivePaise)}
+              </div>
+            )}
+          </div>
+          <div className="w-14 h-14 rounded-full border-4 border-[var(--sf-accent)] flex items-center justify-center font-extrabold text-sm tabular-nums">
+            {Math.min(
+              100,
+              Math.round(
+                (liveTargets.myProgress.carsCredited /
+                  Math.max(1, liveTargets.myProgress.targetCars)) *
+                  100,
+              ),
+            )}
+            %
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <Link to="/staff/queue">

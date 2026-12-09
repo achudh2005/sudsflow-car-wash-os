@@ -3,6 +3,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -141,4 +142,54 @@ export const salaryTransactions = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('salary_tx_emp_month_idx').on(t.employeeId, t.monthYear)],
+);
+
+export const staffTargets = pgTable(
+  'staff_targets',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    employeeId: uuid('employee_id').references(() => employees.id, { onDelete: 'cascade' }),
+    periodType: varchar('period_type', { length: 16 }).default('daily').notNull(),
+    targetCars: integer('target_cars').default(8).notNull(),
+    maxAvgMinutes: integer('max_avg_minutes').default(45).notNull(),
+    bonusPerExtraCarPaise: integer('bonus_per_extra_car_paise').default(5000).notNull(),
+    zeroReworkBonusPaise: integer('zero_rework_bonus_paise').default(15000).notNull(),
+    reworkPenaltyPaise: integer('rework_penalty_paise').default(2500).notNull(),
+    showScoreboardToStaff: boolean('show_scoreboard_to_staff').default(false).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('staff_targets_branch_active_idx').on(t.branchId, t.isActive)],
+);
+
+export const incentivePayouts = pgTable(
+  'incentive_payouts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => employees.id, { onDelete: 'cascade' }),
+    targetDate: varchar('target_date', { length: 16 }).notNull(),
+    carsCreditedX100: integer('cars_credited_x100').default(0).notNull(),
+    reworkCount: integer('rework_count').default(0).notNull(),
+    amountPaise: integer('amount_paise').default(0).notNull(),
+    calculationBreakdown: jsonb('calculation_breakdown')
+      .$type<Record<string, unknown>>()
+      .default({})
+      .notNull(),
+    status: varchar('status', { length: 24 }).default('pending').notNull(),
+    approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    salaryTransactionId: uuid('salary_transaction_id').references(() => salaryTransactions.id, {
+      onDelete: 'set null',
+    }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('incentive_payouts_branch_status_idx').on(t.branchId, t.status)],
 );
