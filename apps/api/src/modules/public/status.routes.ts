@@ -1,6 +1,8 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { desc, eq } from 'drizzle-orm';
 import { buildUpiUri, submitFeedbackSchema } from '@sudsflow/shared';
+import { docExpiryService } from '../vehicles/doc-expiry.service.js';
 import { getDb } from '../../db/index.js';
 import {
   businessSettings,
@@ -291,3 +293,42 @@ customerStatusRouter.get('/report-card/:token', async (req, res, next) => {
     next(err);
   }
 });
+
+const publicDocDatesSchema = z.object({
+  insuranceExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  pucExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  serviceDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  fitnessExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+customerStatusRouter.put(
+  '/status/:token/documents',
+  validateBody(publicDocDatesSchema),
+  async (req, res, next) => {
+    try {
+      const db = getDb();
+      const token = String(req.params.token);
+      const [order] = await db
+        .select()
+        .from(serviceOrders)
+        .where(eq(serviceOrders.statusToken, token))
+        .limit(1);
+      if (!order) throw Errors.notFound('Order');
+
+      const updated = await docExpiryService.updateDocumentDates({
+        vehicleId: order.vehicleId,
+        branchId: order.branchId,
+        dates: req.body,
+      });
+
+      sendSuccess(res, {
+        insuranceExpiry: updated.insuranceExpiry,
+        pucExpiry: updated.pucExpiry,
+        serviceDueDate: updated.serviceDueDate,
+        fitnessExpiry: updated.fitnessExpiry,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
