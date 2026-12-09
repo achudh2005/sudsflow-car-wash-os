@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Bar,
   BarChart,
@@ -11,6 +11,7 @@ import {
 import { formatINRFromPaise, type AccountingSummary } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { shareOrDownloadTextFile } from '../../lib/native';
+import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card } from '../../components/carwash/ui';
 
 interface AnalyticsData {
@@ -33,7 +34,19 @@ interface DailyReportData {
   alerts: { lowStockCount: number; openComplaintsCount: number; failedWhatsappCount: number };
 }
 
+interface EtaAccuracyData {
+  totalCompletedOrders: number;
+  averageAbsErrorMinutes: number;
+  byPackage: Array<{
+    packageName: string;
+    completedCount: number;
+    avgActualMinutes: number;
+    avgErrorMinutes: number;
+  }>;
+}
+
 export function OwnerReportsPage() {
+  const pushToast = useToastStore((s) => s.push);
   const { data: analytics } = useQuery({
     queryKey: ['reports-analytics'],
     queryFn: () => apiRequest<AnalyticsData>('/api/reports/analytics'),
@@ -42,6 +55,25 @@ export function OwnerReportsPage() {
   const { data: daily } = useQuery({
     queryKey: ['reports-daily'],
     queryFn: () => apiRequest<DailyReportData>('/api/reports/daily'),
+  });
+
+  const { data: etaAccuracy } = useQuery({
+    queryKey: ['eta-accuracy'],
+    queryFn: () => apiRequest<EtaAccuracyData>('/api/orders/eta-accuracy'),
+  });
+
+  const delayCheckMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ checked: number; flagged: unknown[]; whatsappSentCount: number }>(
+        '/api/orders/check-delays',
+        { method: 'POST', body: JSON.stringify({ sendWhatsapp: true }) },
+      ),
+    onSuccess: (res) => {
+      pushToast({
+        title: `Checked ${res.checked} active orders`,
+        description: `${res.flagged.length} delayed · ${res.whatsappSentCount} WhatsApp notices sent`,
+      });
+    },
   });
 
   const chartData = (analytics?.dailySeries ?? []).slice(-14).map((d) => ({
@@ -153,6 +185,38 @@ export function OwnerReportsPage() {
           </div>
         </Card>
       </div>
+
+      <Card className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-sm">Smart ETA Accuracy Report</h2>
+            <p className="text-xs text-[var(--sf-text-muted)]">
+              Predicted vs actual completion across {etaAccuracy?.totalCompletedOrders ?? 0} completed washes · Avg error:{' '}
+              <strong>{etaAccuracy?.averageAbsErrorMinutes ?? 0} min</strong>
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={delayCheckMutation.isPending}
+            onClick={() => delayCheckMutation.mutate()}
+          >
+            Check Active Delays
+          </Button>
+        </div>
+        {(etaAccuracy?.byPackage ?? []).length > 0 && (
+          <div className="divide-y divide-[var(--sf-border)]">
+            {etaAccuracy!.byPackage.map((row) => (
+              <div key={row.packageName} className="py-2 flex items-center justify-between text-xs">
+                <span className="font-semibold">{row.packageName}</span>
+                <span className="tabular-nums text-[var(--sf-text-muted)]">
+                  {row.completedCount} jobs · avg {row.avgActualMinutes}m (±{row.avgErrorMinutes}m)
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

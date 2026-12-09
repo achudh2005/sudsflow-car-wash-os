@@ -10,6 +10,7 @@ import {
 import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
+import { etaService } from './eta.service.js';
 import { ordersService } from './orders.service.js';
 
 export const ordersRouter = Router();
@@ -50,6 +51,39 @@ ordersRouter.get(
     try {
       const list = await ordersService.recommendAssignee(req.auth!.branchId);
       sendSuccess(res, list);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.get(
+  '/eta-accuracy',
+  authenticate,
+  requirePermission(PERMISSIONS.DASHBOARD_OWNER_READ),
+  async (req, res, next) => {
+    try {
+      const report = await etaService.getAccuracyReport(req.auth!.branchId);
+      sendSuccess(res, report);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/check-delays',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const sendWhatsapp = Boolean((req.body as { sendWhatsapp?: boolean } | undefined)?.sendWhatsapp);
+      const result = await etaService.checkAndFlagDelays(
+        req.auth!.branchId,
+        req.auth!.userId,
+        sendWhatsapp,
+      );
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }
