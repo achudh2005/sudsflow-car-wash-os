@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDateIST, formatINRFromPaise, rupeesToPaise, type AccountingSummary } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
+import { shareOrDownloadTextFile } from '../../lib/native';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card, Input, Modal } from '../../components/carwash/ui';
 import { InvoicePrintModal, type InvoiceDetailPayload } from '../../components/carwash/InvoicePrintModal';
@@ -41,6 +42,16 @@ interface OrderToBill {
   totalPaise: number;
 }
 
+interface PaymentRow {
+  id: string;
+  orderId: string;
+  invoiceId: string | null;
+  amountPaise: number;
+  method: string;
+  status: string;
+  paidAt: string;
+}
+
 export function OwnerFinancePage() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
@@ -55,6 +66,9 @@ export function OwnerFinancePage() {
   const [payRupees, setPayRupees] = useState('');
   const [payMethod, setPayMethod] = useState<'upi' | 'cash' | 'card'>('upi');
   const [printInvoice, setPrintInvoice] = useState<InvoiceDetailPayload | null>(null);
+  const [refundModal, setRefundModal] = useState<PaymentRow | null>(null);
+  const [refundRupees, setRefundRupees] = useState('');
+  const [refundReason, setRefundReason] = useState('Customer requested adjustment');
 
   const { data: summary } = useQuery({
     queryKey: ['financial-summary'],
@@ -74,6 +88,11 @@ export function OwnerFinancePage() {
   const { data: orders } = useQuery({
     queryKey: ['orders', 'for-billing'],
     queryFn: () => apiRequest<OrderToBill[]>('/api/orders'),
+  });
+
+  const { data: payments } = useQuery({
+    queryKey: ['payments'],
+    queryFn: () => apiRequest<PaymentRow[]>('/api/payments'),
   });
 
   const genInvoiceMutation = useMutation({
@@ -103,11 +122,58 @@ export function OwnerFinancePage() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['payments'] });
       qc.invalidateQueries({ queryKey: ['financial-summary'] });
       pushToast({ title: 'Payment recorded!' });
       setPayModal(null);
     },
   });
+
+  const refundMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/api/payments/${refundModal!.id}/refund`, {
+        method: 'POST',
+        body: JSON.stringify({
+          amountPaise: rupeesToPaise(refundRupees),
+          reason: refundReason.trim() || 'Owner refund',
+        }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['payments'] });
+      qc.invalidateQueries({ queryKey: ['financial-summary'] });
+      pushToast({ title: 'Refund processed & ledger updated' });
+      setRefundModal(null);
+    },
+    onError: (err: Error) => {
+      pushToast({ title: 'Refund failed', description: err.message });
+    },
+  });
+
+  const handleExportInvoicesCsv = async () => {
+    const rows = [
+      ['InvoiceNumber', 'OrderNumber', 'Customer', 'Plate', 'Status', 'TotalINR', 'PaidINR', 'IssuedAt'].join(','),
+      ...(invoices ?? []).map((r) =>
+        [
+          r.invoice.invoiceNumber,
+          r.orderNumber,
+          `"${r.customerName.replace(/"/g, '""')}"`,
+          r.plateFormatted,
+          r.invoice.status,
+          (r.invoice.totalPaise / 100).toFixed(2),
+          (r.invoice.paidPaise / 100).toFixed(2),
+          r.invoice.issuedAt,
+        ].join(','),
+      ),
+    ].join('\n');
+    await shareOrDownloadTextFile({
+      filename: `sudsflow-invoices-${new Date().toISOString().slice(0, 10)}.csv`,
+      content: rows,
+      mimeType: 'text/csv',
+      title: 'SudsFlow GST Invoices CSV',
+    });
+    pushToast({ title: 'Invoices CSV exported' });
+  };
 
   const expenseMutation = useMutation({
     mutationFn: (e: FormEvent) => {
@@ -149,7 +215,12 @@ export function OwnerFinancePage() {
             Real-time accounting derived strictly from invoices, payments, refunds, and expenses.
           </p>
         </div>
-        <Button onClick={() => setExpenseOpen(true)}>+ Record Expense</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => void handleExportInvoicesCsv()}>
+            Export Invoices CSV
+          </Button>
+          <Button onClick={() => setExpenseOpen(true)}>+ Record Expense</Button>
+        </div>
       </div>
 
       {/* Derived Accounting Cards */}
@@ -270,6 +341,40 @@ export function OwnerFinancePage() {
         )}
       </Card>
 
+      {/* Recent Payments & Refunds */}
+      <Card className="space-y-3">
+        <h2 className="font-bold text-sm">Recent Payments &amp; Refunds</h2>
+        {!payments?.length ? (
+          <p className="text-xs text-[var(--sf-text-muted)]">No payments recorded yet.</p>
+        ) : (
+          <div className="divide-y divide-[var(--sf-border)]">
+            {payments.slice(0, 8).map((p) => (
+              <div key={p.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-semibold uppercase">{p.method}</span> ·{' '}
+                  <span className="text-[var(--sf-text-muted)]">{formatDateIST(p.paidAt)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold tabular-nums">{formatINRFromPaise(p.amountPaise)}</span>
+                  {p.status !== 'refunded' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setRefundModal(p);
+                        setRefundRupees(String(p.amountPaise / 100));
+                      }}
+                    >
+                      Refund
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       {/* Expenses List */}
       <Card className="space-y-3">
         <h2 className="font-bold text-sm">Recent Expenses</h2>
@@ -292,6 +397,36 @@ export function OwnerFinancePage() {
         onClose={() => setPrintInvoice(null)}
         detail={printInvoice}
       />
+
+      {/* Refund Modal */}
+      <Modal
+        open={Boolean(refundModal)}
+        onClose={() => setRefundModal(null)}
+        title="Issue Payment Refund"
+      >
+        <div className="space-y-4">
+          <Input
+            label="Refund Amount (₹)"
+            type="number"
+            value={refundRupees}
+            onChange={(e) => setRefundRupees(e.target.value)}
+          />
+          <Input
+            label="Reason"
+            value={refundReason}
+            onChange={(e) => setRefundReason(e.target.value)}
+            required
+          />
+          <Button
+            variant="danger"
+            onClick={() => refundMutation.mutate()}
+            loading={refundMutation.isPending}
+            className="w-full"
+          >
+            Confirm Refund
+          </Button>
+        </div>
+      </Modal>
 
       {/* Record Payment Modal */}
       <Modal

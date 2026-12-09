@@ -1,6 +1,35 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { InvoicePrintModal, type InvoiceDetailPayload } from '../components/carwash/InvoicePrintModal';
+import { OwnerFinancePage } from '../pages/owner/OwnerFinancePage';
+
+vi.mock('../lib/api', () => ({
+  apiRequest: vi.fn(async (path: string) => {
+    if (path === '/api/payments') {
+      return [
+        {
+          id: 'pay-1',
+          orderId: 'ord-1',
+          invoiceId: 'inv-1',
+          amountPaise: 59000,
+          method: 'upi',
+          status: 'captured',
+          paidAt: '2026-12-07T10:00:00Z',
+        },
+      ];
+    }
+    if (path === '/api/invoices') return [];
+    if (path === '/api/expenses') return [];
+    if (path === '/api/orders') return [];
+    return {
+      netRevenuePaise: 59000,
+      paidCashPaise: 59000,
+      unpaidReceivablesPaise: 0,
+      netOperatingProfitPaise: 40000,
+    };
+  }),
+}));
 
 const sampleDetail: InvoiceDetailPayload = {
   invoice: {
@@ -49,5 +78,18 @@ describe('Phase 2 Finance UI: A4 & Thermal Invoice + UPI Link', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '58mm Thermal' }));
     expect(screen.getByText(/ABC Car Wash Studio/i)).toBeTruthy();
+  });
+
+  it('renders OwnerFinancePage CSV export and Refund modal', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <OwnerFinancePage />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('button', { name: /Export Invoices CSV/i })).toBeTruthy();
+    const refundBtn = await screen.findByRole('button', { name: 'Refund' });
+    fireEvent.click(refundBtn);
+    expect(await screen.findByText(/Issue Payment Refund/i)).toBeTruthy();
   });
 });
