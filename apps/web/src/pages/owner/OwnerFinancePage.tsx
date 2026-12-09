@@ -52,6 +52,27 @@ interface PaymentRow {
   paidAt: string;
 }
 
+interface PaymentLinkData {
+  links: Array<{
+    id: string;
+    providerLinkId: string;
+    shortUrl: string;
+    amountPaise: number;
+    feePaise: number;
+    status: string;
+    provider: string;
+    createdAt: string;
+  }>;
+  summary: {
+    totalCreated: number;
+    paidCount: number;
+    expiredCount: number;
+    failedCount: number;
+    totalCollectedPaise: number;
+    totalFeesPaise: number;
+  };
+}
+
 export function OwnerFinancePage() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
@@ -93,6 +114,35 @@ export function OwnerFinancePage() {
   const { data: payments } = useQuery({
     queryKey: ['payments'],
     queryFn: () => apiRequest<PaymentRow[]>('/api/payments'),
+  });
+
+  const { data: paymentLinksData } = useQuery({
+    queryKey: ['payment-links'],
+    queryFn: () => apiRequest<PaymentLinkData>('/api/payment-links'),
+  });
+
+  const sendLinkMutation = useMutation({
+    mutationFn: (invoiceId: string) =>
+      apiRequest(`/api/payment-links/invoice/${invoiceId}`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['payment-links'] });
+      pushToast({ title: 'UPI Payment Link created & sent via WhatsApp' });
+    },
+    onError: (err: Error) => {
+      pushToast({ title: 'Could not create link', description: err.message });
+    },
+  });
+
+  const simulatePaidLinkMutation = useMutation({
+    mutationFn: (providerLinkId: string) =>
+      apiRequest(`/api/payment-links/${providerLinkId}/simulate-paid`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['payment-links'] });
+      qc.invalidateQueries({ queryKey: ['invoices'] });
+      qc.invalidateQueries({ queryKey: ['payments'] });
+      qc.invalidateQueries({ queryKey: ['financial-summary'] });
+      pushToast({ title: 'Webhook reconciled: Invoice marked paid' });
+    },
   });
 
   const genInvoiceMutation = useMutation({
@@ -323,15 +373,25 @@ export function OwnerFinancePage() {
                       View / Print
                     </Button>
                     {due > 0 && (
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setPayModal(row);
-                          setPayRupees(String(due / 100));
-                        }}
-                      >
-                        Record Payment
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={sendLinkMutation.isPending}
+                          onClick={() => sendLinkMutation.mutate(row.invoice.id)}
+                        >
+                          Send Payment Link
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setPayModal(row);
+                            setPayRupees(String(due / 100));
+                          }}
+                        >
+                          Record Payment
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -366,6 +426,45 @@ export function OwnerFinancePage() {
                       }}
                     >
                       Refund
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Payment Links Reconciliation */}
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="font-bold text-sm">UPI Payment Links &amp; Reconciliation</h2>
+          <div className="flex gap-2">
+            <Badge variant="mint">{paymentLinksData?.summary?.paidCount ?? 0} Paid</Badge>
+            <Badge variant="aqua">
+              Collected: {formatINRFromPaise(paymentLinksData?.summary?.totalCollectedPaise ?? 0)}
+            </Badge>
+          </div>
+        </div>
+        {!paymentLinksData?.links?.length ? (
+          <p className="text-xs text-[var(--sf-text-muted)]">No UPI payment links generated yet.</p>
+        ) : (
+          <div className="divide-y divide-[var(--sf-border)]">
+            {paymentLinksData.links.slice(0, 8).map((l) => (
+              <div key={l.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-mono font-semibold">{l.providerLinkId}</span> ·{' '}
+                  <Badge variant={l.status === 'paid' ? 'mint' : 'gold'}>{l.status.toUpperCase()}</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold tabular-nums">{formatINRFromPaise(l.amountPaise)}</span>
+                  {l.status === 'created' && l.provider === 'mock' && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => simulatePaidLinkMutation.mutate(l.providerLinkId)}
+                    >
+                      Simulate Paid
                     </Button>
                   )}
                 </div>

@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-04-upi-payment-links] - UPI Payment Links & Reconciliation
+
+### Added
+- `payment_links` migration (`0004_payment_links.sql`), Razorpay-compatible/Mock link generator, HMAC-verified idempotent webhook reconciliation, and summary report (`payment-links.service.ts`).
+- `Send Payment Link` & `UPI Payment Links & Reconciliation` panel in `OwnerFinancePage.tsx`.
+- Integration tests in `apps/api/src/__tests__/payment-links.test.ts`.
+
 ## [feat-03-whatsapp-quick-replies] - WhatsApp Quick-Reply Buttons
 
 ### Added
