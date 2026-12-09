@@ -11,6 +11,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
+import type { FeatureFlags } from '@sudsflow/shared';
 
 export const branches = pgTable('branches', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -53,6 +54,7 @@ export const businessSettings = pgTable('business_settings', {
   holdToConfirmReady: boolean('hold_to_confirm_ready').default(false).notNull(),
   readyUndoDelaySeconds: integer('ready_undo_delay_seconds').default(8).notNull(),
   dailyReportTime: varchar('daily_report_time', { length: 5 }).default('20:30').notNull(),
+  featureFlags: jsonb('feature_flags').$type<FeatureFlags>(),
   logoUrl: text('logo_url'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

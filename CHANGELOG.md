@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-01-plate-scanner] - Number-Plate Scanner & Feature Flags
+
+### Added
+- `parseScannedPlateText` with Indian standard, BH-series, legacy, two-line plate parsing and O/0, I/1, B/8 confusion suggestions (`packages/shared`).
+- `business_settings.feature_flags` migration (`0001_feature_flags.sql`) + `GET/PUT /api/settings/features` and Settings → Features UI toggles (`OwnerSettingsPage.tsx`).
+- `PlateScannerModal` wired into `StaffRegisterPage.tsx` (camera/photo capture, OCR parsing, candidate selection, manual confirm, arrival photo attachment).
+
 ## [1.5.0-phase4] - Intelligence, DPDP Privacy & Full Verification
 
 ### Added
