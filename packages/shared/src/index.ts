@@ -2,6 +2,7 @@ export * from './constants/permissions.js';
 export * from './constants/orders.js';
 export * from './utils/india.js';
 export * from './utils/eta.js';
+export * from './utils/escpos.js';
 export * from './utils/accounting.js';
 export * from './schemas/common.js';
 export * from './schemas/auth.js';
