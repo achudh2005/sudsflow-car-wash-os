@@ -1,6 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_FEATURE_FLAGS, type FeatureFlags } from '@sudsflow/shared';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  formatEscPosTestPrint,
+  type FeatureFlags,
+  type ThermalPaperWidth,
+} from '@sudsflow/shared';
+import {
+  clearPrintQueue,
+  clearSavedPrinter,
+  flushPrintQueue,
+  getPrintQueue,
+  getSavedPrinter,
+  printEscPosOrQueue,
+  scanAndPairBluetoothPrinter,
+  savePrinterConfig,
+} from '../../lib/printer';
 import { apiRequest, ApiClientError } from '../../lib/api';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
@@ -61,6 +76,12 @@ export function OwnerSettingsPage() {
 
   const [totpSecret, setTotpSecret] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [savedPrinter, setSavedPrinter] = useState(() => getSavedPrinter());
+  const [paperWidth, setPaperWidth] = useState<ThermalPaperWidth>(
+    () => getSavedPrinter()?.paperWidth ?? '80mm',
+  );
+  const [testPreview, setTestPreview] = useState<string | null>(null);
+  const [queueCount, setQueueCount] = useState(() => getPrintQueue().length);
 
   useEffect(() => {
     if (data) {
@@ -249,6 +270,133 @@ export function OwnerSettingsPage() {
           })}
         </div>
       </Card>
+
+      {(featureFlags ?? DEFAULT_FEATURE_FLAGS).thermalPrinter && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold">Bluetooth Thermal Printer</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Pair a 58mm or 80mm ESC/POS printer for token slips, key tags, and receipts.
+              </p>
+            </div>
+            <Badge variant={savedPrinter ? 'mint' : 'default'}>
+              {savedPrinter ? `Paired: ${savedPrinter.name}` : 'No printer paired'}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(['58mm', '80mm'] as const).map((w) => (
+              <Button
+                key={w}
+                type="button"
+                size="sm"
+                variant={paperWidth === w ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setPaperWidth(w);
+                  if (savedPrinter) {
+                    const updated = { ...savedPrinter, paperWidth: w };
+                    savePrinterConfig(updated);
+                    setSavedPrinter(updated);
+                  }
+                }}
+              >
+                {w} Paper
+              </Button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              onClick={async () => {
+                const res = await scanAndPairBluetoothPrinter(paperWidth);
+                if (res.ok) {
+                  setSavedPrinter(res.config);
+                  pushToast({ title: 'Printer paired', description: res.config.name, variant: 'success' });
+                } else {
+                  pushToast({ title: 'Bluetooth pairing', description: res.message, variant: 'danger' });
+                }
+              }}
+            >
+              Scan &amp; Pair Printer
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                const out = formatEscPosTestPrint(
+                  savedPrinter?.name ?? 'SudsFlow-Demo-58/80',
+                  paperWidth,
+                );
+                setTestPreview(out.previewText);
+                const res = await printEscPosOrQueue({
+                  title: 'Test Print',
+                  filename: 'test-print.txt',
+                  previewText: out.previewText,
+                  bytes: out.bytes,
+                });
+                setQueueCount(getPrintQueue().length);
+                pushToast({
+                  title: res.printed ? 'Test printed' : 'Preview & queued',
+                  description: res.message,
+                  variant: res.printed ? 'success' : 'default',
+                });
+              }}
+            >
+              Test Print
+            </Button>
+            {savedPrinter && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  clearSavedPrinter();
+                  setSavedPrinter(null);
+                }}
+              >
+                Unpair
+              </Button>
+            )}
+          </div>
+          {queueCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--sf-text-muted)]">
+              <span>{queueCount} offline print job(s) queued.</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  const res = await flushPrintQueue();
+                  setQueueCount(res.remaining);
+                  pushToast({
+                    title: 'Print queue',
+                    description: `Flushed ${res.flushed}, remaining ${res.remaining}`,
+                    variant: 'default',
+                  });
+                }}
+              >
+                Retry Queue
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  clearPrintQueue();
+                  setQueueCount(0);
+                }}
+              >
+                Clear Queue
+              </Button>
+            </div>
+          )}
+          {testPreview && (
+            <pre className="p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] font-mono text-xs overflow-x-auto">
+              {testPreview}
+            </pre>
+          )}
+        </Card>
+      )}
     </div>
   );
 }
