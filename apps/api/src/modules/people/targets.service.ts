@@ -1,9 +1,10 @@
-import { and, desc, eq, gte, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { computeIncentivePayout } from '@sudsflow/shared';
 import { getDb } from '../../db/index.js';
 import {
   employees,
   incentivePayouts,
+  jobAssignments,
   salaryTransactions,
   serviceOrders,
   staffTargets,
@@ -110,12 +111,43 @@ export const targetsService = {
     const completedToday = todayOrders.filter(
       (o) => o.status === 'ready_for_pickup' || o.status === 'delivered',
     );
-    const myCompleted = myEmp
-      ? completedToday.filter((o) => o.assignedEmployeeId === myEmp.id).length
-      : 0;
+    const todayOrderIds = todayOrders.map((o) => o.id);
+    const assignments =
+      todayOrderIds.length > 0
+        ? await db
+            .select()
+            .from(jobAssignments)
+            .where(
+              and(
+                inArray(jobAssignments.orderId, todayOrderIds),
+                eq(jobAssignments.isActive, true),
+              ),
+            )
+        : [];
+
+    const assigneesByOrder = new Map<string, string[]>();
+    for (const a of assignments) {
+      const arr = assigneesByOrder.get(a.orderId) ?? [];
+      arr.push(a.employeeId);
+      assigneesByOrder.set(a.orderId, arr);
+    }
+
+    const creditForEmployee = (empId: string): number => {
+      let credit = 0;
+      for (const o of completedToday) {
+        const emps = assigneesByOrder.get(o.id) ?? [];
+        if (emps.includes(empId)) {
+          credit += 1 / Math.max(1, emps.length);
+        }
+      }
+      return Number(credit.toFixed(2));
+    };
+
+    const myCompleted = myEmp ? creditForEmployee(myEmp.id) : 0;
     const myRework = myEmp
       ? todayOrders.filter(
-          (o) => o.assignedEmployeeId === myEmp.id && o.status === 'rework',
+          (o) =>
+            o.status === 'rework' && (assigneesByOrder.get(o.id) ?? []).includes(myEmp.id),
         ).length
       : 0;
 
@@ -148,7 +180,7 @@ export const targetsService = {
         .map((emp) => ({
           employeeId: emp.id,
           fullName: emp.fullName,
-          carsCompleted: completedToday.filter((o) => o.assignedEmployeeId === emp.id).length,
+          carsCompleted: creditForEmployee(emp.id),
         }))
         .sort((a, b) => b.carsCompleted - a.carsCompleted);
     }

@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-09-staff-targets] - Staff Daily Targets & Live Incentive Scoreboard
+
+### Added
+- Pure incentive payout calculator (`computeIncentivePayout`) with multi-employee fractional credit & rework subtraction in `@sudsflow/shared`.
+- `staff_targets` and `incentive_payouts` migration (`0007_staff_targets.sql`), RBAC-enforced live progress/scoreboard API, and owner payout approval posting to `salary_transactions`.
+- Live target progress ring in `StaffDashboardPage.tsx` and target/incentive approval controls in `OwnerPeoplePage.tsx`.
+
 ## [feat-08-approvals-integrity] - Discount, Void & Refund Approvals + Integrity Monitor
 
 ### Added
