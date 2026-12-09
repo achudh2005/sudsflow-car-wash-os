@@ -13,6 +13,7 @@ interface WhatsappStatus {
 
 interface WhatsappLog {
   id: string;
+  customerId?: string | null;
   recipientPhone: string;
   messageType: string;
   category: string;
@@ -21,6 +22,13 @@ interface WhatsappLog {
   providerMessageId: string | null;
   status: string;
   createdAt: string;
+}
+
+interface QuickReplyAnalytics {
+  total: number;
+  bookNow: number;
+  snoozed: number;
+  stopped: number;
 }
 
 interface MessageTemplate {
@@ -51,6 +59,35 @@ export function OwnerWhatsappPage() {
   const { data: templates } = useQuery({
     queryKey: ['whatsapp-templates'],
     queryFn: () => apiRequest<MessageTemplate[]>('/api/whatsapp/templates'),
+  });
+
+  const { data: qrAnalytics } = useQuery({
+    queryKey: ['whatsapp-qr-analytics'],
+    queryFn: () => apiRequest<QuickReplyAnalytics>('/api/whatsapp/quick-reply-analytics'),
+  });
+
+  const quickReplySimMutation = useMutation({
+    mutationFn: async ({
+      customerId,
+      action,
+    }: {
+      customerId: string;
+      action: 'book_now' | 'remind_next_week' | 'stop_messages';
+    }) => {
+      const { token } = await apiRequest<{ token: string }>('/api/whatsapp/quick-reply/sign', {
+        method: 'POST',
+        body: JSON.stringify({ customerId, action }),
+      });
+      return apiRequest('/api/whatsapp/quick-reply', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      });
+    },
+    onSuccess: (_res, vars) => {
+      qc.invalidateQueries({ queryKey: ['whatsapp-qr-analytics'] });
+      qc.invalidateQueries({ queryKey: ['whatsapp-logs'] });
+      pushToast({ title: `Simulated quick-reply: ${vars.action.replace(/_/g, ' ')}` });
+    },
   });
 
   const simMutation = useMutation({
@@ -112,12 +149,35 @@ export function OwnerWhatsappPage() {
         <Card className="border-amber-500/40 bg-amber-500/5 space-y-1">
           <h2 className="font-bold text-sm">Running in Test / Simulator Mode</h2>
           <p className="text-xs text-[var(--sf-text-muted)]">
-            Set <code>WHATSAPP_PROVIDER=cloud</code>, <code>WHATSAPP_CLOUD_PHONE_NUMBER_ID</code>,
-            and <code>WHATSAPP_CLOUD_ACCESS_TOKEN</code> in <code>.env</code> to send live
-            messages. Below you can simulate delivery & read webhooks.
+            Simulate delivery webhooks and signed Quick-Reply customer taps directly below.
           </p>
         </Card>
       )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Quick-Reply Taps</p>
+          <p className="text-xl font-extrabold tabular-nums">{qrAnalytics?.total ?? 0}</p>
+        </Card>
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Book Now</p>
+          <p className="text-xl font-extrabold tabular-nums text-[var(--sf-mint)]">
+            {qrAnalytics?.bookNow ?? 0}
+          </p>
+        </Card>
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Snoozed (7d)</p>
+          <p className="text-xl font-extrabold tabular-nums text-[var(--sf-gold)]">
+            {qrAnalytics?.snoozed ?? 0}
+          </p>
+        </Card>
+        <Card>
+          <p className="text-xs text-[var(--sf-text-muted)]">Opt-outs (STOP)</p>
+          <p className="text-xl font-extrabold tabular-nums text-[var(--sf-coral)]">
+            {qrAnalytics?.stopped ?? 0}
+          </p>
+        </Card>
+      </div>
 
       <Card className="space-y-3">
         <h2 className="font-bold text-sm">Message Delivery Logs</h2>
@@ -182,6 +242,28 @@ export function OwnerWhatsappPage() {
                           Simulate {st}
                         </Button>
                       ))}
+                      {l.customerId &&
+                        (
+                          [
+                            ['book_now', 'Book now'],
+                            ['remind_next_week', 'Remind next week'],
+                            ['stop_messages', 'Stop messages'],
+                          ] as const
+                        ).map(([action, label]) => (
+                          <Button
+                            key={action}
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              quickReplySimMutation.mutate({
+                                customerId: l.customerId!,
+                                action,
+                              })
+                            }
+                          >
+                            {label}
+                          </Button>
+                        ))}
                     </>
                   )}
                 </div>
