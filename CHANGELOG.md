@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-05-wash-report-card] - Digital Wash Report Card
+
+### Added
+- Public tokenized `GET /api/public/report-card/:token` endpoint with partially masked plate, zero PII leakage, QC checklist, duration, and `410` expiry handling.
+- Mobile-first `/report-card/:token` page (`WashReportCardPage.tsx`) with share & Google review routing.
+- API & UI tests (`report-card.test.ts`, `report-card-ui.test.tsx`).
+
 ## [feat-04-upi-payment-links] - UPI Payment Links & Reconciliation
 
 ### Added
