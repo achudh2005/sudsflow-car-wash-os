@@ -70,10 +70,30 @@ export function StaffRegisterPage() {
   const [error, setError] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [arrivalPhoto, setArrivalPhoto] = useState<string | undefined>();
+  const [addonIds, setAddonIds] = useState<string[]>([]);
+  const [dismissedRules, setDismissedRules] = useState<string[]>([]);
 
   const { data: featureFlags } = useQuery({
     queryKey: ['feature-flags'],
     queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+
+  const { data: upsellSuggestions } = useQuery({
+    queryKey: ['upsell-suggestions', customerId, category],
+    queryFn: () =>
+      apiRequest<
+        Array<{
+          ruleId: string;
+          addonId: string;
+          addonName: string;
+          message: string;
+          pricePaise: number;
+          estimatedMinutes: number;
+        }>
+      >(
+        `/api/packages/upsell-suggestions?vehicleCategory=${encodeURIComponent(category)}${customerId ? `&customerId=${encodeURIComponent(customerId)}` : ''}`,
+      ),
+    enabled: (featureFlags ?? DEFAULT_FEATURE_FLAGS).smartUpsell,
   });
 
   const { data: catalog } = useQuery({
@@ -151,6 +171,7 @@ export function StaffRegisterPage() {
       model: model || 'Standard',
       category,
       packageId,
+      addonIds,
       bayNumber,
       keyTagNumber: keyTagNumber || undefined,
       specialInstructions: specialInstructions || undefined,
@@ -309,6 +330,73 @@ export function StaffRegisterPage() {
               })}
             </div>
           </div>
+
+          {(Array.isArray(upsellSuggestions) ? upsellSuggestions : []).filter((s) => !dismissedRules.includes(s.ruleId)).length > 0 && (
+            <div className="space-y-2 p-3.5 rounded-2xl border border-[var(--sf-aqua)]/40 bg-[var(--sf-aqua-glow)]/20">
+              <div className="text-xs font-bold text-[var(--sf-accent)]">
+                Recommended Add-Ons
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(Array.isArray(upsellSuggestions) ? upsellSuggestions : [])
+                  .filter((s) => !dismissedRules.includes(s.ruleId))
+                  .map((s) => {
+                    const added = addonIds.includes(s.addonId);
+                    return (
+                      <div key={s.ruleId} className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={added ? 'primary' : 'secondary'}
+                          onClick={() => {
+                            if (!added) {
+                              setAddonIds((prev) => [...prev, s.addonId]);
+                              if (customerId && navigator.onLine) {
+                                void apiRequest('/api/packages/upsell-events', {
+                                  method: 'POST',
+                                  body: JSON.stringify({
+                                    ruleId: s.ruleId,
+                                    customerId,
+                                    outcome: 'accepted',
+                                    revenuePaise: s.pricePaise,
+                                  }),
+                                }).catch(() => {});
+                              }
+                            } else {
+                              setAddonIds((prev) => prev.filter((id) => id !== s.addonId));
+                            }
+                          }}
+                        >
+                          {added ? '✓ ' : '+ '}
+                          {s.addonName} ({formatINRFromPaise(s.pricePaise)})
+                        </Button>
+                        {!added && (
+                          <button
+                            type="button"
+                            aria-label={`Dismiss ${s.addonName}`}
+                            onClick={() => {
+                              setDismissedRules((prev) => [...prev, s.ruleId]);
+                              if (customerId && navigator.onLine) {
+                                void apiRequest('/api/packages/upsell-events', {
+                                  method: 'POST',
+                                  body: JSON.stringify({
+                                    ruleId: s.ruleId,
+                                    customerId,
+                                    outcome: 'declined',
+                                  }),
+                                }).catch(() => {});
+                              }
+                            }}
+                            className="min-h-[40px] px-2 text-xs text-[var(--sf-text-muted)] cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <Input label="Assign Bay" value={bayNumber} onChange={(e) => setBayNumber(e.target.value)} />

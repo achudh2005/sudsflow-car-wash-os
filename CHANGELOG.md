@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-06-smart-upsell] - Smart Upsell Suggestions at Check-in
+
+### Added
+- `upsell_rules` and `upsell_events` migration (`0005_upsell_rules.sql`), rules engine (`upsell.service.ts`), decline cooldown enforcement, and owner conversion analytics.
+- One-tap Smart Upsell suggestion chips wired into `StaffRegisterPage.tsx`.
+- Integration tests in `apps/api/src/__tests__/smart-upsell.test.ts`.
+
 ## [feat-05-wash-report-card] - Digital Wash Report Card
 
 ### Added
