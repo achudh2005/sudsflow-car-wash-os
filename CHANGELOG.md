@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-10-doc-expiry] - Vehicle Document Expiry Tracker & Reminders
+
+### Added
+- `service_due_date` and `fitness_expiry` columns on `vehicles` plus `doc_expiry_reminders` table (`0008_vehicle_doc_expiry.sql`).
+- 30/7/1-day document expiry scheduler (`doc-expiry.service.ts`) with deduplication, `customerConsents` opt-out enforcement, and auto-cancellation when dates are renewed.
+- Customer self-update endpoint `PUT /api/public/status/:token/documents` and Owner Document Expiry Alerts card in `OwnerRemindersPage.tsx`.
+
 ## [feat-09-staff-targets] - Staff Daily Targets & Live Incentive Scoreboard
 
 ### Added

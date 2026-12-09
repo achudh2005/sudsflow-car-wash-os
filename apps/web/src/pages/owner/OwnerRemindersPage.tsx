@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDateIST } from '@sudsflow/shared';
+import { DEFAULT_FEATURE_FLAGS, formatDateIST, type FeatureFlags } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card } from '../../components/carwash/ui';
@@ -24,6 +24,42 @@ interface RemindersResponse {
 export function OwnerRemindersPage() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const docExpiryEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).documentExpiry;
+
+  const { data: expiringDocs } = useQuery({
+    queryKey: ['vehicles-expiring'],
+    queryFn: () =>
+      apiRequest<
+        Array<{
+          vehicleId: string;
+          plateFormatted: string;
+          customerName: string;
+          docType: string;
+          dueDate: string;
+          daysRemaining: number;
+        }>
+      >('/api/vehicles/expiring?withinDays=30'),
+    enabled: docExpiryEnabled,
+  });
+
+  const runDocRemindersMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ sent: number; skippedOptOut: number; deduplicated: number }>(
+        '/api/vehicles/doc-reminders/run',
+        { method: 'POST', body: JSON.stringify({}) },
+      ),
+    onSuccess: (res) => {
+      pushToast({
+        title: `Doc reminders: ${res.sent} sent, ${res.deduplicated} skipped (already sent)`,
+        variant: 'success',
+      });
+    },
+  });
 
   const { data } = useQuery({
     queryKey: ['reminders'],
@@ -108,6 +144,51 @@ export function OwnerRemindersPage() {
           ))}
         </div>
       </Card>
+
+      {docExpiryEnabled && (
+        <Card className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-sm">Vehicle Document Expiry (30 / 7 / 1 Day)</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Insurance, PUC, service, and fitness expiry tracking with opt-out respect.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={runDocRemindersMutation.isPending}
+              onClick={() => runDocRemindersMutation.mutate()}
+            >
+              Run Doc Reminders
+            </Button>
+          </div>
+          {(expiringDocs ?? []).length === 0 ? (
+            <p className="text-xs text-[var(--sf-text-muted)]">
+              No vehicles expiring within the next 30 days.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--sf-border)]">
+              {(expiringDocs ?? []).slice(0, 12).map((d) => (
+                <div
+                  key={`${d.vehicleId}-${d.docType}`}
+                  className="py-2.5 flex items-center justify-between text-xs"
+                >
+                  <div>
+                    <span className="font-semibold">{d.plateFormatted}</span> · {d.customerName} ·{' '}
+                    <span className="uppercase font-medium">{d.docType}</span>
+                  </div>
+                  <Badge variant={d.daysRemaining <= 1 ? 'coral' : d.daysRemaining <= 7 ? 'gold' : 'aqua'}>
+                    {d.daysRemaining < 0
+                      ? `Expired (${d.dueDate})`
+                      : `${d.daysRemaining}d left (${d.dueDate})`}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
     </div>
   );
 }
