@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-03-whatsapp-quick-replies] - WhatsApp Quick-Reply Buttons
+
+### Added
+- HMAC-signed idempotent WhatsApp Quick-Reply handling (`book_now`, `remind_next_week`, `stop_messages`) with `whatsapp_quick_reply_events` migration (`0003_whatsapp_quick_replies.sql`).
+- Interactive Quick-Reply simulator buttons and funnel analytics cards in `OwnerWhatsappPage.tsx`.
+- Integration tests in `apps/api/src/__tests__/whatsapp-quick-replies.test.ts`.
+
 ## [feat-02-smart-eta] - Smart ETA & Delay Predictor
 
 ### Added
