@@ -9,8 +9,10 @@ import {
   feedback,
   invoices,
   jobStatusHistory,
+  qualityInspections,
   serviceOrders,
   servicePackages,
+  vehiclePhotos,
   vehicles,
 } from '../../db/schema/index.js';
 import { validateBody } from '../../middleware/validate.js';
@@ -184,3 +186,108 @@ customerStatusRouter.post(
     }
   },
 );
+
+function maskPlate(plateFormatted: string): string {
+  const parts = plateFormatted.split(' ');
+  if (parts.length >= 4) {
+    return `${parts[0]} ${parts[1]} •• ${parts[parts.length - 1]}`;
+  }
+  return plateFormatted.length > 4
+    ? `${plateFormatted.slice(0, 2)}••${plateFormatted.slice(-2)}`
+    : '••••';
+}
+
+customerStatusRouter.get('/report-card/:token', async (req, res, next) => {
+  try {
+    const db = getDb();
+    const token = String(req.params.token);
+
+    const [row] = await db
+      .select({
+        order: serviceOrders,
+        customerFirstName: customers.fullName,
+        preferredLanguage: customers.preferredLanguage,
+        totalVisits: customers.totalVisits,
+        plateFormatted: vehicles.plateFormatted,
+        vehicleBrand: vehicles.brand,
+        vehicleModel: vehicles.model,
+        vehicleCategory: vehicles.category,
+        packageName: servicePackages.name,
+        includedServices: servicePackages.includedServices,
+      })
+      .from(serviceOrders)
+      .innerJoin(customers, eq(serviceOrders.customerId, customers.id))
+      .innerJoin(vehicles, eq(serviceOrders.vehicleId, vehicles.id))
+      .innerJoin(servicePackages, eq(serviceOrders.packageId, servicePackages.id))
+      .where(eq(serviceOrders.statusToken, token))
+      .limit(1);
+
+    if (!row) throw Errors.notFound('Report card');
+    if (row.order.statusTokenExpiresAt && row.order.statusTokenExpiresAt < new Date()) {
+      res.status(410).json({
+        success: false,
+        error: { code: 'ERR_EXPIRED', message: 'This Digital Wash Report Card link has expired.' },
+      });
+      return;
+    }
+
+    const [qc] = await db
+      .select({
+        passed: qualityInspections.passed,
+        items: qualityInspections.results,
+        notes: qualityInspections.notes,
+        inspectedAt: qualityInspections.createdAt,
+      })
+      .from(qualityInspections)
+      .where(eq(qualityInspections.orderId, row.order.id))
+      .orderBy(desc(qualityInspections.createdAt))
+      .limit(1);
+
+    const photos = await db
+      .select({
+        id: vehiclePhotos.id,
+        stage: vehiclePhotos.stage,
+        url: vehiclePhotos.storageKey,
+        caption: vehiclePhotos.caption,
+      })
+      .from(vehiclePhotos)
+      .where(eq(vehiclePhotos.orderId, row.order.id));
+
+    const [settings] = await db
+      .select({
+        businessName: businessSettings.businessName,
+        googleReviewUrl: businessSettings.googleReviewUrl,
+      })
+      .from(businessSettings)
+      .where(eq(businessSettings.branchId, row.order.branchId))
+      .limit(1);
+
+    const endMs = (row.order.completedAt ?? row.order.deliveredAt ?? new Date()).getTime();
+    const durationMinutes = Math.max(
+      1,
+      Math.round((endMs - row.order.createdAt.getTime()) / 60_000),
+    );
+
+    sendSuccess(res, {
+      orderNumber: row.order.orderNumber,
+      customerFirstName: row.customerFirstName.split(' ')[0],
+      preferredLanguage: row.preferredLanguage,
+      washCount: row.totalVisits,
+      maskedPlate: maskPlate(row.plateFormatted),
+      vehicle: {
+        brand: row.vehicleBrand,
+        model: row.vehicleModel,
+        category: row.vehicleCategory,
+      },
+      packageName: row.packageName,
+      includedServices: row.includedServices,
+      durationMinutes,
+      qualityCheck: qc ?? null,
+      photos,
+      studioName: settings?.businessName ?? 'SudsFlow Car Wash Studio',
+      googleReviewUrl: settings?.googleReviewUrl ?? null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
