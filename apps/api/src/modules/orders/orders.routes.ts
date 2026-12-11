@@ -11,6 +11,7 @@ import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { etaService } from './eta.service.js';
+import { queueService } from './queue.service.js';
 import { careProfileService } from '../vehicles/care-profile.service.js';
 import { ordersService } from './orders.service.js';
 
@@ -52,6 +53,77 @@ ordersRouter.get(
     try {
       const list = await ordersService.recommendAssignee(req.auth!.branchId);
       sendSuccess(res, list);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.get(
+  '/queue',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const items = await queueService.listStaffQueue(req.auth!.branchId);
+      sendSuccess(res, items);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/queue/call-next',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const called = await queueService.callNext({
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        bayNumber: typeof req.body?.bayNumber === 'string' ? req.body.bayNumber : undefined,
+      });
+      sendSuccess(res, called);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/queue/:id/action',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const updated = await queueService.applyAction({
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        tokenId: String(req.params.id),
+        action: req.body?.action,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+      });
+      sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/queue/:id/convert',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_CREATE),
+  async (req, res, next) => {
+    try {
+      const result = await queueService.convertToOrder({
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        tokenId: String(req.params.id),
+        packageId: typeof req.body?.packageId === 'string' ? req.body.packageId : undefined,
+      });
+      sendSuccess(res, result, 201);
     } catch (err) {
       next(err);
     }
