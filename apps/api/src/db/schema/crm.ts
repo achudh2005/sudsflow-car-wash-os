@@ -11,7 +11,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { branches } from './core.js';
+import { branches, users } from './core.js';
 
 export const customers = pgTable(
   'customers',
@@ -139,5 +139,53 @@ export const docExpiryReminders = pgTable(
   },
   (t) => [
     index('doc_expiry_reminders_lookup_idx').on(t.vehicleId, t.docType, t.dueDate, t.daysBefore),
+  ],
+);
+
+export const vehicleCareProfiles = pgTable(
+  'vehicle_care_profiles',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .unique()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    paintType: varchar('paint_type', { length: 32 }).default('standard').notNull(),
+    restrictions: jsonb('restrictions').$type<string[]>().default([]).notNull(),
+    standingInstructions: text('standing_instructions'),
+    isCritical: boolean('is_critical').default(false).notNull(),
+    preferredPackageId: uuid('preferred_package_id'),
+    preferredAddonIds: jsonb('preferred_addon_ids').$type<string[]>().default([]).notNull(),
+    preferredPickupTime: varchar('preferred_pickup_time', { length: 32 }),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('vehicle_care_profiles_branch_idx').on(t.branchId)],
+);
+
+export const careProfileAcknowledgements = pgTable(
+  'care_profile_acknowledgements',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    orderId: uuid('order_id').notNull(),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    acknowledgedByUserId: uuid('acknowledged_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('care_ack_order_user_idx').on(t.orderId, t.acknowledgedByUserId),
   ],
 );

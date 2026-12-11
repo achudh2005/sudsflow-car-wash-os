@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { desc, eq } from 'drizzle-orm';
 import { buildUpiUri, submitFeedbackSchema } from '@sudsflow/shared';
 import { docExpiryService } from '../vehicles/doc-expiry.service.js';
+import { careProfileService } from '../vehicles/care-profile.service.js';
 import { getDb } from '../../db/index.js';
 import {
   businessSettings,
@@ -327,6 +328,57 @@ customerStatusRouter.put(
         serviceDueDate: updated.serviceDueDate,
         fitnessExpiry: updated.fitnessExpiry,
       });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const publicCareProfileSchema = z.object({
+  paintType: z.enum(['standard', 'matte', 'ceramic_coated', 'wrapped', 'vintage']).optional(),
+  restrictions: z.array(z.string().trim().max(80)).max(20).optional(),
+  standingInstructions: z.string().trim().max(1000).nullable().optional(),
+  preferredPackageId: z.string().uuid().nullable().optional(),
+  preferredPickupTime: z.string().trim().max(32).nullable().optional(),
+});
+
+customerStatusRouter.get('/status/:token/garage', async (req, res, next) => {
+  try {
+    const garage = await careProfileService.getGarageByToken(String(req.params.token));
+    sendSuccess(res, garage);
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerStatusRouter.put(
+  '/status/:token/garage/:vehicleId',
+  validateBody(publicCareProfileSchema),
+  async (req, res, next) => {
+    try {
+      const updated = await careProfileService.updateGarageVehicleByToken({
+        token: String(req.params.token),
+        vehicleId: String(req.params.vehicleId),
+        data: req.body,
+      });
+      sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+customerStatusRouter.post(
+  '/status/:token/garage/:vehicleId/rebook',
+  async (req, res, next) => {
+    try {
+      const booking = await careProfileService.rebookFromGarage({
+        token: String(req.params.token),
+        vehicleId: String(req.params.vehicleId),
+        scheduledAt:
+          typeof req.body?.scheduledAt === 'string' ? req.body.scheduledAt : undefined,
+      });
+      sendSuccess(res, booking, 201);
     } catch (err) {
       next(err);
     }

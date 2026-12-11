@@ -252,6 +252,16 @@ export function OwnerSettingsPage() {
               ['approvalWorkflows', 'Discount & Refund Approvals'],
               ['staffTargets', 'Staff Daily Targets & Incentives'],
               ['documentExpiry', 'Vehicle Document Expiry Tracker'],
+              ['careProfile', 'Car Care Profile & My Garage'],
+              ['conciergeBot', 'WhatsApp Concierge Bot'],
+              ['virtualQueue', 'Virtual Queue & Live Position'],
+              ['evidenceVault', 'Evidence Vault (Condition Reports)'],
+              ['equipmentTracker', 'Equipment & Maintenance Tracker'],
+              ['utilityTracker', 'Water & Power Cost Tracker'],
+              ['openingClosingChecklists', 'Opening & Closing Checklists'],
+              ['sharedDevicePin', 'Shared Device PIN Switching'],
+              ['demandForecast', 'Demand Forecast & Staffing Planner'],
+              ['flashAutopilot', 'Flash Offer Autopilot'],
             ] as const
           ).map(([key, label]) => {
             const flags = featureFlags ?? DEFAULT_FEATURE_FLAGS;

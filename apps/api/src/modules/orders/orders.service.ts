@@ -35,6 +35,7 @@ import {
 import { emitBranchEvent } from '../../realtime/socket.js';
 import { Errors } from '../../utils/errors.js';
 import { auditService } from '../audit/audit.service.js';
+import { careProfileService } from '../vehicles/care-profile.service.js';
 import { notificationsService } from '../notifications/notifications.service.js';
 import { remindersService } from '../reminders/reminders.service.js';
 import { growthService } from '../growth/growth.service.js';
@@ -408,6 +409,19 @@ export class OrdersService {
       if (!passedQc && !(input.overrideQc && canOverrideQc)) {
         throw Errors.validation(
           'Quality inspection must pass before marking Ready for Pickup',
+        );
+      }
+    }
+
+    if (input.status === ORDER_STATUS.WASHING_STARTED) {
+      const gate = await careProfileService.isOrderCriticalAcknowledged(
+        branchId,
+        orderId,
+        existing.vehicleId,
+      );
+      if (gate.required && !gate.acknowledged) {
+        throw Errors.validation(
+          'Critical Car Care instructions must be acknowledged before starting wash',
         );
       }
     }

@@ -6,6 +6,7 @@ import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { vehiclesService } from './vehicles.service.js';
 import { docExpiryService } from './doc-expiry.service.js';
+import { careProfileService } from './care-profile.service.js';
 
 export const vehiclesRouter = Router();
 
@@ -144,6 +145,53 @@ vehiclesRouter.post(
         asOf,
       );
       sendSuccess(res, summary);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const careProfileSchema = z.object({
+  paintType: z.enum(['standard', 'matte', 'ceramic_coated', 'wrapped', 'vintage']).optional(),
+  restrictions: z.array(z.string().trim().max(80)).max(20).optional(),
+  standingInstructions: z.string().trim().max(1000).nullable().optional(),
+  isCritical: z.boolean().optional(),
+  preferredPackageId: z.string().uuid().nullable().optional(),
+  preferredAddonIds: z.array(z.string().uuid()).max(20).optional(),
+  preferredPickupTime: z.string().trim().max(32).nullable().optional(),
+});
+
+vehiclesRouter.get(
+  '/:id/care-profile',
+  authenticate,
+  requirePermission(PERMISSIONS.VEHICLES_READ),
+  async (req, res, next) => {
+    try {
+      const profile = await careProfileService.getByVehicleId(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      sendSuccess(res, profile);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+vehiclesRouter.put(
+  '/:id/care-profile',
+  authenticate,
+  requirePermission(PERMISSIONS.VEHICLES_WRITE),
+  validateBody(careProfileSchema),
+  async (req, res, next) => {
+    try {
+      const updated = await careProfileService.upsertByVehicleId({
+        branchId: req.auth!.branchId,
+        vehicleId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        data: req.body,
+      });
+      sendSuccess(res, updated);
     } catch (err) {
       next(err);
     }
