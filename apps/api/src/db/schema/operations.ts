@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -383,4 +384,64 @@ export const evidenceDisputes = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('evidence_disputes_order_idx').on(t.orderId)],
+);
+
+export const shiftChecklistTemplates = pgTable(
+  'shift_checklist_templates',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    shiftType: varchar('shift_type', { length: 16 }).notNull(),
+    title: varchar('title', { length: 120 }).notNull(),
+    dueTime: varchar('due_time', { length: 8 }).default('09:00').notNull(),
+    items: jsonb('items')
+      .$type<Array<{ id: string; label: string; photoRequired: boolean }>>()
+      .default([])
+      .notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('shift_checklist_tpl_branch_idx').on(t.branchId, t.shiftType, t.isActive)],
+);
+
+export const shiftChecklistSubmissions = pgTable(
+  'shift_checklist_submissions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => shiftChecklistTemplates.id, { onDelete: 'cascade' }),
+    shiftType: varchar('shift_type', { length: 16 }).notNull(),
+    submissionDate: date('submission_date').notNull(),
+    submittedByUserId: uuid('submitted_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    results: jsonb('results')
+      .$type<
+        Array<{
+          itemId: string;
+          label: string;
+          status: 'ok' | 'problem';
+          photoUrl?: string | null;
+          note?: string | null;
+        }>
+      >()
+      .default([])
+      .notNull(),
+    cashExpectedPaise: integer('cash_expected_paise'),
+    cashCountedPaise: integer('cash_counted_paise'),
+    ownerComment: text('owner_comment'),
+    ownerStatus: varchar('owner_status', { length: 24 }).default('pending_review').notNull(),
+    reviewedByUserId: uuid('reviewed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('shift_checklist_sub_branch_date_idx').on(t.branchId, t.submissionDate)],
 );
