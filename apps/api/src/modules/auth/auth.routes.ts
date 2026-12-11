@@ -12,6 +12,7 @@ import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { authService } from './auth.service.js';
+import { stationsService } from './stations.service.js';
 import { PERMISSIONS } from '@sudsflow/shared';
 
 export const authRouter = Router();
@@ -189,6 +190,117 @@ authRouter.post(
         req.body.newPassword,
       );
       sendSuccess(res, { reset: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.get(
+  '/stations',
+  authenticate,
+  requirePermission(PERMISSIONS.SETTINGS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const list = await stationsService.listStations(req.auth!.branchId);
+      sendSuccess(res, list);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/stations',
+  authenticate,
+  requirePermission(PERMISSIONS.SETTINGS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const created = await stationsService.registerStation({
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        name: String(req.body?.name ?? 'Counter Tablet'),
+        autoLockSeconds: Number(req.body?.autoLockSeconds ?? 60),
+        autoClockIn: Boolean(req.body?.autoClockIn),
+      });
+      sendSuccess(res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.put(
+  '/stations/:stationId',
+  authenticate,
+  requirePermission(PERMISSIONS.SETTINGS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const updated = await stationsService.setStationLockOrRevoke({
+        branchId: req.auth!.branchId,
+        stationId: String(req.params.stationId),
+        actorUserId: req.auth!.userId,
+        isLocked: typeof req.body?.isLocked === 'boolean' ? req.body.isLocked : undefined,
+        isRevoked: typeof req.body?.isRevoked === 'boolean' ? req.body.isRevoked : undefined,
+      });
+      sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/stations/pins',
+  authenticate,
+  async (req, res, next) => {
+    try {
+      const targetUserId =
+        req.auth!.roleSlug === 'owner' && typeof req.body?.userId === 'string'
+          ? req.body.userId
+          : req.auth!.userId;
+      const result = await stationsService.setStaffPin({
+        branchId: req.auth!.branchId,
+        userId: targetUserId,
+        actorUserId: req.auth!.userId,
+        pin: String(req.body?.pin ?? ''),
+      });
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/stations/pins/:userId/reset',
+  authenticate,
+  requirePermission(PERMISSIONS.SETTINGS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const result = await stationsService.resetStaffPinLock({
+        branchId: req.auth!.branchId,
+        userId: String(req.params.userId),
+        actorUserId: req.auth!.userId,
+      });
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/stations/:stationId/switch-pin',
+  authenticate,
+  async (req, res, next) => {
+    try {
+      const result = await stationsService.switchByPin({
+        stationId: String(req.params.stationId),
+        branchId: req.auth!.branchId,
+        pin: String(req.body?.pin ?? ''),
+      });
+      sendSuccess(res, result);
     } catch (err) {
       next(err);
     }

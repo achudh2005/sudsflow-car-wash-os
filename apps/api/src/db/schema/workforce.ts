@@ -193,3 +193,40 @@ export const incentivePayouts = pgTable(
   },
   (t) => [index('incentive_payouts_branch_status_idx').on(t.branchId, t.status)],
 );
+
+export const sharedStations = pgTable(
+  'shared_stations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 100 }).notNull(),
+    autoLockSeconds: integer('auto_lock_seconds').default(60).notNull(),
+    autoClockIn: boolean('auto_clock_in').default(false).notNull(),
+    isLocked: boolean('is_locked').default(false).notNull(),
+    isRevoked: boolean('is_revoked').default(false).notNull(),
+    lastActiveAt: timestamp('last_active_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('shared_stations_branch_idx').on(t.branchId, t.isRevoked)],
+);
+
+export const staffPins = pgTable(
+  'staff_pins',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pinHash: text('pin_hash').notNull(),
+    failedAttempts: integer('failed_attempts').default(0).notNull(),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('staff_pins_branch_idx').on(t.branchId)],
+);

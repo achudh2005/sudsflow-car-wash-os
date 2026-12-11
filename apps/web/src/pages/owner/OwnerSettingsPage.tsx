@@ -54,6 +54,48 @@ export function OwnerSettingsPage() {
     queryKey: ['feature-flags'],
     queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
   });
+  const stationsEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).sharedDevicePin;
+  const [stationName, setStationName] = useState('');
+
+  const { data: stations } = useQuery({
+    queryKey: ['shared-stations'],
+    queryFn: () =>
+      apiRequest<
+        Array<{
+          id: string;
+          name: string;
+          isLocked: boolean;
+          isRevoked: boolean;
+          autoLockSeconds: number;
+        }>
+      >('/api/auth/stations'),
+    enabled: stationsEnabled,
+  });
+
+  const registerStationMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/api/auth/stations', {
+        method: 'POST',
+        body: JSON.stringify({ name: stationName.trim() || 'Counter Tablet', autoLockSeconds: 60 }),
+      }),
+    onSuccess: () => {
+      setStationName('');
+      void qc.invalidateQueries({ queryKey: ['shared-stations'] });
+      pushToast({ title: 'Shared station registered', variant: 'success' });
+    },
+  });
+
+  const updateStationMutation = useMutation({
+    mutationFn: (vars: { id: string; isLocked?: boolean; isRevoked?: boolean }) =>
+      apiRequest(`/api/auth/stations/${vars.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isLocked: vars.isLocked, isRevoked: vars.isRevoked }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['shared-stations'] });
+      pushToast({ title: 'Station updated', variant: 'success' });
+    },
+  });
 
   const flagMutation = useMutation({
     mutationFn: (patch: Partial<FeatureFlags>) =>
@@ -405,6 +447,68 @@ export function OwnerSettingsPage() {
               {testPreview}
             </pre>
           )}
+        </Card>
+      )}
+
+      {stationsEnabled && (
+        <Card className="space-y-4">
+          <div>
+            <h2 className="font-bold">Shared Device Stations &amp; PIN Switching</h2>
+            <p className="text-xs text-[var(--sf-text-muted)]">
+              Register counter tablets for 2-tap staff PIN switching with auto-lock and audit attribution.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 items-end">
+            <Input
+              label="Station Name"
+              value={stationName}
+              onChange={(e) => setStationName(e.target.value)}
+              placeholder="Counter Tablet 1"
+            />
+            <Button
+              size="sm"
+              loading={registerStationMutation.isPending}
+              onClick={() => registerStationMutation.mutate()}
+            >
+              + Register Station
+            </Button>
+          </div>
+          <div className="divide-y divide-[var(--sf-border)]">
+            {(stations ?? []).map((st) => (
+              <div key={st.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-semibold">{st.name}</span> · Auto-lock {st.autoLockSeconds}s
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={st.isRevoked ? 'coral' : st.isLocked ? 'gold' : 'mint'}>
+                    {st.isRevoked ? 'Revoked' : st.isLocked ? 'Locked' : 'Active'}
+                  </Badge>
+                  {!st.isRevoked && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          updateStationMutation.mutate({ id: st.id, isLocked: !st.isLocked })
+                        }
+                      >
+                        {st.isLocked ? 'Unlock' : 'Force Lock'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          updateStationMutation.mutate({ id: st.id, isRevoked: true })
+                        }
+                      >
+                        Revoke
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         </Card>
       )}
     </div>

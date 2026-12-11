@@ -17,6 +17,7 @@
     { "idx": 12, "version": "7", "when": 1796801100000, "tag": "0012_evidence_vault", "breakpoints": true },
     { "idx": 13, "version": "7", "when": 1796801200000, "tag": "0013_equipment_tracker", "breakpoints": true },
     { "idx": 14, "version": "7", "when": 1796801300000, "tag": "0014_utility_tracker", "breakpoints": true },
-    { "idx": 15, "version": "7", "when": 1796801400000, "tag": "0015_opening_closing_checklists", "breakpoints": true }
+    { "idx": 15, "version": "7", "when": 1796801400000, "tag": "0015_opening_closing_checklists", "breakpoints": true },
+    { "idx": 16, "version": "7", "when": 1796801500000, "tag": "0016_shared_device_pin", "breakpoints": true }
   ]
 }

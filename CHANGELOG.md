@@ -2,6 +2,12 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-18-shared-device-pin] - Shared Device Mode with PIN Switching
+
+### Added
+- `shared_stations` and `staff_pins` migration (`0016_shared_device_pin.sql`), salted scrypt PIN hashing, obvious-PIN rejection, 5-attempt brute-force lockout + owner reset, and audit attribution (`stations.service.ts`).
+- Shared Device Stations & PIN Switching management card in `OwnerSettingsPage.tsx`.
+
 ## [feat-17-opening-closing-checklists] - Opening & Closing Checklists with Photo Proof
 
 ### Added
