@@ -257,3 +257,26 @@ export const integrityAlerts = pgTable(
   },
   (t) => [index('integrity_alerts_branch_status_idx').on(t.branchId, t.status)],
 );
+
+export const utilityReadings = pgTable(
+  'utility_readings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    readingDate: date('reading_date').notNull(),
+    readingType: varchar('reading_type', { length: 32 }).notNull(),
+    meterValue: integer('meter_value'),
+    deltaUnits: integer('delta_units').default(0).notNull(),
+    unitRatePaise: integer('unit_rate_paise').default(0).notNull(),
+    totalCostPaise: integer('total_cost_paise').default(0).notNull(),
+    photoUrl: text('photo_url'),
+    notes: text('notes'),
+    recordedByUserId: uuid('recorded_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('utility_readings_branch_date_idx').on(t.branchId, t.readingDate)],
+);
