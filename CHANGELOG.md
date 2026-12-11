@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-16-utility-tracker] - Water & Power Tracker with Cost per Wash
+
+### Added
+- Pure meter-delta (with rollover), cost-per-wash, and leak/spike detection helpers (`utilities.ts` & `utilities.test.ts`) in `@sudsflow/shared`.
+- `utility_readings` migration (`0014_utility_tracker.sql`), `utilities.service.ts`, `/api/utilities/analytics` & `/api/utilities/readings` routes, and integration tests.
+- Water & Power Cost per Wash panel in `OwnerFinancePage.tsx`.
+
 ## [feat-15-equipment-tracker] - Equipment & Maintenance Tracker
 
 ### Added
