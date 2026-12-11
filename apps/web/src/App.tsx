@@ -33,6 +33,7 @@ import { OwnerInventoryPage } from './pages/owner/OwnerInventoryPage';
 import { OwnerReportsPage } from './pages/owner/OwnerReportsPage';
 import { OwnerAssistantPage } from './pages/owner/OwnerAssistantPage';
 import { LoungeBoardPage } from './pages/public/LoungeBoardPage';
+import { VirtualQueuePage } from './pages/public/VirtualQueuePage';
 import { OwnerAttendancePage } from './pages/owner/OwnerAttendancePage';
 import { OwnerEmployeesPage } from './pages/owner/OwnerEmployeesPage';
 import { OwnerSettingsPage } from './pages/owner/OwnerSettingsPage';
@@ -140,6 +141,7 @@ export function App() {
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/status/:token" element={<CustomerStatusPage />} />
           <Route path="/report-card/:token" element={<WashReportCardPage />} />
+          <Route path="/queue" element={<VirtualQueuePage />} />
           <Route path="/design" element={<DesignSystemPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

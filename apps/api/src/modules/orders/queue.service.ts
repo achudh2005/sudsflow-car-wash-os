@@ -269,10 +269,11 @@ export const queueService = {
       pkgId = pkg.id;
     }
 
-    const order = await ordersService.quickCheckIn(input.branchId, input.actorUserId, {
+    const order = (await ordersService.quickCheckIn(input.branchId, input.actorUserId, {
       plateNumber: token.plateFormatted,
       customerName: `Queue Guest (${token.tokenNumber})`,
       customerPhone: token.phone,
+      preferredLanguage: 'en',
       brand: 'Walk-in',
       model: 'Vehicle',
       category: 'hatchback',
@@ -281,7 +282,7 @@ export const queueService = {
       valuablesChecklist: [],
       damageNotes: [],
       bayNumber: token.bayNumber ?? undefined,
-    });
+    })) as { id: string };
 
     const [updated] = await db
       .update(virtualQueueTokens)

@@ -2,6 +2,12 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-13-virtual-queue] - Virtual Queue with Live Position
+
+### Added
+- `virtual_queue_tokens` migration (`0011_virtual_queue.sql`) and `queue.service.ts` with unique ordered `Q-XXX` tokens, PII-free TV lounge board (`maskedPlate` only), call-next, skip/no-show/rejoin, and one-tap conversion to `service_orders`.
+- Public QR Virtual Queue page (`/queue` in `VirtualQueuePage.tsx`) and staff Call Next controls in `StaffQueuePage.tsx`.
+
 ## [feat-12-concierge-bot] - WhatsApp Concierge Bot with Human Handoff
 
 ### Added
