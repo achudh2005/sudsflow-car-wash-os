@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-12-concierge-bot] - WhatsApp Concierge Bot with Human Handoff
+
+### Added
+- `concierge_sessions` and `concierge_events` migration (`0010_concierge_bot.sql`).
+- Bilingual (`en`/`ml`) WhatsApp Concierge Bot (`concierge.service.ts`) with live price list, guided booking flow, sender-phone-isolated car status check, timings/location, spam protection, and 30-minute human handoff pause.
+- Concierge Bot simulator, handoff queue, and analytics panel in `OwnerWhatsappPage.tsx`.
+
 ## [feat-11-care-profile] - Car Care Profile & My Garage
 
 ### Added

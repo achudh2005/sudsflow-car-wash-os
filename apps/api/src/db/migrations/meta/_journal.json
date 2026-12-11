@@ -11,6 +11,7 @@
     { "idx": 6, "version": "7", "when": 1796800500000, "tag": "0006_approvals_integrity", "breakpoints": true },
     { "idx": 7, "version": "7", "when": 1796800600000, "tag": "0007_staff_targets", "breakpoints": true },
     { "idx": 8, "version": "7", "when": 1796800700000, "tag": "0008_vehicle_doc_expiry", "breakpoints": true },
-    { "idx": 9, "version": "7", "when": 1796800800000, "tag": "0009_care_profile", "breakpoints": true }
+    { "idx": 9, "version": "7", "when": 1796800800000, "tag": "0009_care_profile", "breakpoints": true },
+    { "idx": 10, "version": "7", "when": 1796800900000, "tag": "0010_concierge_bot", "breakpoints": true }
   ]
 }

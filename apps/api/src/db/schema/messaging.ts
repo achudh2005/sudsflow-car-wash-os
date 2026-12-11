@@ -211,3 +211,44 @@ export const notificationPreferences = pgTable(
   },
   (t) => [index('notif_prefs_user_idx').on(t.userId)],
 );
+
+export const conciergeSessions = pgTable(
+  'concierge_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    phone: varchar('phone', { length: 20 }).notNull(),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
+    language: varchar('language', { length: 8 }).default('en').notNull(),
+    state: varchar('state', { length: 32 }).default('menu').notNull(),
+    draftBooking: jsonb('draft_booking').$type<Record<string, unknown>>().default({}).notNull(),
+    unknownStreak: integer('unknown_streak').default(0).notNull(),
+    handoffRequestedAt: timestamp('handoff_requested_at', { withTimezone: true }),
+    botPausedUntil: timestamp('bot_paused_until', { withTimezone: true }),
+    lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }).defaultNow().notNull(),
+    blockedUntil: timestamp('blocked_until', { withTimezone: true }),
+    resolvedWithoutHuman: boolean('resolved_without_human').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('concierge_sessions_branch_phone_idx').on(t.branchId, t.phone)],
+);
+
+export const conciergeEvents = pgTable(
+  'concierge_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => conciergeSessions.id, { onDelete: 'cascade' }),
+    intent: varchar('intent', { length: 32 }).notNull(),
+    responseMs: integer('response_ms').default(0).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('concierge_events_branch_intent_idx').on(t.branchId, t.intent)],
+);

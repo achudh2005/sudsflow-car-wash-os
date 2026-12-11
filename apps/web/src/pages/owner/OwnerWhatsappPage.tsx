@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDateIST } from '@sudsflow/shared';
+import { DEFAULT_FEATURE_FLAGS, formatDateIST, type FeatureFlags } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useToastStore } from '../../stores/useToastStore';
-import { Badge, Button, Card, Modal } from '../../components/carwash/ui';
+import { Badge, Button, Card, Input, Modal } from '../../components/carwash/ui';
 
 interface WhatsappStatus {
   provider: string;
@@ -45,6 +45,48 @@ export function OwnerWhatsappPage() {
   const pushToast = useToastStore((s) => s.push);
   const [editingTpl, setEditingTpl] = useState<MessageTemplate | null>(null);
   const [tplBody, setTplBody] = useState('');
+  const [botPhone, setBotPhone] = useState('+919847000001');
+  const [botLang, setBotLang] = useState<'en' | 'ml'>('en');
+  const [botInput, setBotInput] = useState('hi');
+  const [botReply, setBotReply] = useState<string | null>(null);
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const conciergeEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).conciergeBot;
+
+  const { data: botAnalytics } = useQuery({
+    queryKey: ['concierge-analytics'],
+    queryFn: () =>
+      apiRequest<{
+        totalConversations: number;
+        resolvedWithoutStaffPct: number;
+        botBookingsCount: number;
+        avgResponseMs: number;
+        handoffQueue: Array<{ sessionId: string; phone: string; language: string }>;
+      }>('/api/whatsapp/concierge/analytics'),
+    enabled: conciergeEnabled,
+  });
+
+  const simBotMutation = useMutation({
+    mutationFn: (textOverride?: string) =>
+      apiRequest<{ reply: string; paused: boolean; intent: string }>(
+        '/api/whatsapp/concierge/simulate',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            phone: botPhone,
+            text: textOverride ?? botInput,
+            language: botLang,
+          }),
+        },
+      ),
+    onSuccess: (res) => {
+      setBotReply(res.paused ? '[Bot paused 30m for human handoff]' : res.reply);
+      void qc.invalidateQueries({ queryKey: ['concierge-analytics'] });
+    },
+  });
 
   const { data: status } = useQuery({
     queryKey: ['whatsapp-status'],
@@ -300,6 +342,77 @@ export function OwnerWhatsappPage() {
           ))}
         </div>
       </Card>
+
+      {conciergeEnabled && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-sm">WhatsApp Concierge Bot &amp; Handoff Simulator</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Resolved without staff: {botAnalytics?.resolvedWithoutStaffPct ?? 100}% · Bot
+                bookings: {botAnalytics?.botBookingsCount ?? 0} · Handoffs:{' '}
+                {botAnalytics?.handoffQueue.length ?? 0}
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              {(['en', 'ml'] as const).map((l) => (
+                <Button
+                  key={l}
+                  size="sm"
+                  variant={botLang === l ? 'primary' : 'secondary'}
+                  onClick={() => setBotLang(l)}
+                >
+                  {l.toUpperCase()}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              label="Customer Phone"
+              value={botPhone}
+              onChange={(e) => setBotPhone(e.target.value)}
+            />
+            <Input
+              label="Inbound Message"
+              value={botInput}
+              onChange={(e) => setBotInput(e.target.value)}
+            />
+            <div className="flex items-end">
+              <Button
+                size="sm"
+                loading={simBotMutation.isPending}
+                onClick={() => simBotMutation.mutate(undefined)}
+              >
+                Send to Bot
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              ['1', '1: Price list'],
+              ['2', '2: Book wash'],
+              ['3', '3: Check my car'],
+              ['4', '4: Timings'],
+              ['5', '5: Human handoff'],
+            ].map(([val, label]) => (
+              <Button
+                key={val}
+                size="sm"
+                variant="secondary"
+                onClick={() => simBotMutation.mutate(val)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          {botReply && (
+            <pre className="p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] text-xs whitespace-pre-wrap">
+              {botReply}
+            </pre>
+          )}
+        </Card>
+      )}
 
       <Modal
         open={Boolean(editingTpl)}
