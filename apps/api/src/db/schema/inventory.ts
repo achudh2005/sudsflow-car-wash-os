@@ -1,4 +1,5 @@
 import {
+  date,
   index,
   integer,
   pgTable,
@@ -82,4 +83,51 @@ export const packageConsumables = pgTable(
     quantityPerWash: integer('quantity_per_wash').notNull(),
   },
   (t) => [index('pkg_consumables_pkg_idx').on(t.packageId)],
+);
+
+export const equipmentAssets = pgTable(
+  'equipment_assets',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    category: varchar('category', { length: 40 }).notNull(),
+    bayNumber: varchar('bay_number', { length: 24 }),
+    purchaseDate: date('purchase_date'),
+    purchasePricePaise: integer('purchase_price_paise').default(0).notNull(),
+    warrantyExpiry: date('warranty_expiry'),
+    vendorContact: varchar('vendor_contact', { length: 120 }),
+    maintenanceIntervalDays: integer('maintenance_interval_days').default(30).notNull(),
+    status: varchar('status', { length: 24 }).default('working').notNull(),
+    usageHours: integer('usage_hours').default(0).notNull(),
+    lastServicedAt: timestamp('last_serviced_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('equipment_assets_branch_status_idx').on(t.branchId, t.status)],
+);
+
+export const equipmentServiceLogs = pgTable(
+  'equipment_service_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    equipmentId: uuid('equipment_id')
+      .notNull()
+      .references(() => equipmentAssets.id, { onDelete: 'cascade' }),
+    logType: varchar('log_type', { length: 24 }).notNull(),
+    notes: text('notes').notNull(),
+    photoUrl: text('photo_url'),
+    costPaise: integer('cost_paise').default(0).notNull(),
+    postedExpenseId: uuid('posted_expense_id'),
+    reportedByUserId: uuid('reported_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('equipment_logs_equip_idx').on(t.equipmentId)],
 );

@@ -2,6 +2,12 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-15-equipment-tracker] - Equipment & Maintenance Tracker
+
+### Added
+- `equipment_assets` and `equipment_service_logs` migration (`0013_equipment_tracker.sql`), issue reporting, service completion with confirmed expense posting (`Equipment Maintenance`), and automatic booking bay capacity reduction when a bay is out of service.
+- Equipment & Maintenance Tracker panel in `OwnerInventoryPage.tsx`.
+
 ## [feat-14-evidence-vault] - Evidence Vault (Tamper-Evident Condition Reports)
 
 ### Added
