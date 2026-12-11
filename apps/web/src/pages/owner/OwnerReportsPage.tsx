@@ -8,7 +8,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatINRFromPaise, type AccountingSummary } from '@sudsflow/shared';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  formatINRFromPaise,
+  type AccountingSummary,
+  type FeatureFlags,
+} from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { shareOrDownloadTextFile } from '../../lib/native';
 import { useToastStore } from '../../stores/useToastStore';
@@ -55,6 +60,38 @@ export function OwnerReportsPage() {
   const { data: daily } = useQuery({
     queryKey: ['reports-daily'],
     queryFn: () => apiRequest<DailyReportData>('/api/reports/daily'),
+  });
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const forecastEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).demandForecast;
+
+  const { data: forecast } = useQuery({
+    queryKey: ['reports-forecast'],
+    queryFn: () =>
+      apiRequest<{
+        collectingData: boolean;
+        historyDays: number;
+        days: Array<{
+          date: string;
+          weekday: string;
+          lowCars: number;
+          expectedCars: number;
+          highCars: number;
+          suggestedStaff: number;
+          explanation: string;
+        }>;
+        stockPrepAlerts: Array<{
+          itemId: string;
+          name: string;
+          unit: string;
+          currentStock: number;
+          projectedWeeklyNeed: number;
+        }>;
+      }>('/api/reports/forecast'),
+    enabled: forecastEnabled,
   });
 
   const { data: etaAccuracy } = useQuery({
@@ -217,6 +254,57 @@ export function OwnerReportsPage() {
           </div>
         )}
       </Card>
+
+      {forecastEnabled && forecast && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-sm">14-Day Demand Forecast &amp; Staffing Planner</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Advisory staffing &amp; chemical prep — never auto-modifies rosters or stock.
+              </p>
+            </div>
+            <Badge variant={forecast.collectingData ? 'gold' : 'mint'}>
+              {forecast.collectingData
+                ? `Collecting data (${forecast.historyDays}d history)`
+                : '8+ weeks calibrated'}
+            </Badge>
+          </div>
+          {forecast.stockPrepAlerts.length > 0 && (
+            <div className="p-3 rounded-xl bg-[var(--sf-gold)]/10 border border-[var(--sf-gold)]/30 text-xs space-y-1">
+              <div className="font-bold">Weekly Stock Prep Alerts</div>
+              {forecast.stockPrepAlerts.map((a) => (
+                <div key={a.itemId}>
+                  {a.name}: current {a.currentStock} {a.unit}, projected 7d need {a.projectedWeeklyNeed}{' '}
+                  {a.unit}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {forecast.days.slice(0, 8).map((d) => (
+              <div
+                key={d.date}
+                className="p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between font-bold">
+                  <span>
+                    {d.weekday} · {d.date.slice(5)}
+                  </span>
+                  <Badge variant="aqua">{d.suggestedStaff} staff</Badge>
+                </div>
+                <div className="font-extrabold text-sm tabular-nums">
+                  {d.expectedCars} cars{' '}
+                  <span className="font-normal text-[var(--sf-text-muted)]">
+                    ({d.lowCars}–{d.highCars})
+                  </span>
+                </div>
+                <div className="text-[11px] text-[var(--sf-text-muted)]">{d.explanation}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

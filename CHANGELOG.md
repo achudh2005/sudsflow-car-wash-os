@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-19-demand-forecast] - Demand Forecast & Staffing Planner
+
+### Added
+- 14-day seasonal weekday forecaster with confidence bands, festival lift, cold-start indicator (< 8 weeks), and MAPE helper (`forecast.ts` & `forecast.test.ts`).
+- Read-only `forecast.service.ts` + `GET /api/reports/forecast` with advisory staffing & chemical stock prep alerts.
+- 14-Day Demand Forecast & Staffing Planner card in `OwnerReportsPage.tsx`.
+
 ## [feat-18-shared-device-pin] - Shared Device Mode with PIN Switching
 
 ### Added
