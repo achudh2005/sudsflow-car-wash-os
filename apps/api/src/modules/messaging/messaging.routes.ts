@@ -9,6 +9,7 @@ import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { messagingService } from './messaging.service.js';
+import { conciergeService } from './concierge.service.js';
 import { getActiveMessagingProvider } from './provider.js';
 import { Errors } from '../../utils/errors.js';
 
@@ -251,3 +252,59 @@ whatsappRouter.post('/webhook', async (req, res, next) => {
     next(err);
   }
 });
+
+whatsappRouter.post(
+  '/concierge/simulate',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  async (req, res, next) => {
+    try {
+      const phone = String(req.body?.phone ?? '+919847000001');
+      const text = String(req.body?.text ?? 'hi');
+      const language = req.body?.language === 'ml' ? 'ml' : req.body?.language === 'en' ? 'en' : undefined;
+      const now = typeof req.body?.asOfIso === 'string' ? new Date(req.body.asOfIso) : undefined;
+      const result = await conciergeService.handleInboundMessage({
+        branchId: req.auth!.branchId,
+        phone,
+        text,
+        language,
+        now,
+      });
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+whatsappRouter.post(
+  '/concierge/handoff-reply',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  async (req, res, next) => {
+    try {
+      const result = await conciergeService.recordHumanReply({
+        branchId: req.auth!.branchId,
+        sessionId: String(req.body?.sessionId ?? ''),
+        message: String(req.body?.message ?? ''),
+      });
+      sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+whatsappRouter.get(
+  '/concierge/analytics',
+  authenticate,
+  requirePermission(PERMISSIONS.WHATSAPP_MANAGE),
+  async (req, res, next) => {
+    try {
+      const analytics = await conciergeService.getAnalytics(req.auth!.branchId);
+      sendSuccess(res, analytics);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
