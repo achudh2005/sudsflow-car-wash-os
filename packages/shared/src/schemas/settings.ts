@@ -46,6 +46,16 @@ export const featureFlagsSchema = z.object({
   approvalWorkflows: z.boolean().default(true),
   staffTargets: z.boolean().default(true),
   documentExpiry: z.boolean().default(true),
+  careProfile: z.boolean().default(true),
+  conciergeBot: z.boolean().default(true),
+  virtualQueue: z.boolean().default(true),
+  evidenceVault: z.boolean().default(true),
+  equipmentTracker: z.boolean().default(true),
+  utilityTracker: z.boolean().default(true),
+  openingClosingChecklists: z.boolean().default(true),
+  sharedDevicePin: z.boolean().default(false),
+  demandForecast: z.boolean().default(true),
+  flashAutopilot: z.boolean().default(false),
 });
 
 export type FeatureFlags = z.infer<typeof featureFlagsSchema>;
