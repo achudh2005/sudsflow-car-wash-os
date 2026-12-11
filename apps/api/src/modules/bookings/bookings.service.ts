@@ -2,6 +2,7 @@ import { and, desc, eq, gte, lte, ne } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { bookings, customers, vehicles } from '../../db/schema/index.js';
 import { Errors } from '../../utils/errors.js';
+import { equipmentService } from '../inventory/equipment.service.js';
 
 const MAX_BAYS_PER_HOUR = 4;
 
@@ -50,7 +51,8 @@ export class BookingsService {
         ),
       );
 
-    if (overlapping.length >= MAX_BAYS_PER_HOUR) {
+    const capacity = await equipmentService.getEffectiveBayCapacity(branchId);
+    if (overlapping.length >= capacity.availableBays) {
       throw Errors.conflict('Selected time slot is at full bay capacity. Choose another slot.');
     }
 
@@ -99,7 +101,8 @@ export class BookingsService {
         ),
       );
 
-    if (overlapping.length >= MAX_BAYS_PER_HOUR) {
+    const capacity = await equipmentService.getEffectiveBayCapacity(branchId);
+    if (overlapping.length >= capacity.availableBays) {
       throw Errors.conflict('Selected time slot is at full bay capacity. Choose another slot.');
     }
 
