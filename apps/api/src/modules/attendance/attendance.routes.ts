@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   PERMISSIONS,
   correctAttendanceSchema,
@@ -9,6 +10,7 @@ import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { attendanceService } from './attendance.service.js';
+import { checklistsService } from './checklists.service.js';
 
 export const attendanceRouter = Router();
 
@@ -126,6 +128,106 @@ attendanceRouter.put(
         String(req.params.id),
         req.body.status,
       );
+      sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const createTemplateSchema = z.object({
+  shiftType: z.enum(['opening', 'closing']),
+  title: z.string().trim().min(2).max(120),
+  dueTime: z.string().regex(/^\d{2}:\d{2}$/).default('09:00'),
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        photoRequired: z.boolean().default(false),
+      }),
+    )
+    .min(1),
+});
+
+const submitChecklistSchema = z.object({
+  templateId: z.string().uuid(),
+  submissionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  results: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        label: z.string().min(1),
+        status: z.enum(['ok', 'problem']),
+        photoUrl: z.string().nullable().optional(),
+        note: z.string().nullable().optional(),
+      }),
+    )
+    .min(1),
+});
+
+attendanceRouter.get('/checklists/today', authenticate, async (req, res, next) => {
+  try {
+    const dateStr =
+      typeof req.query.date === 'string' ? req.query.date : new Date().toISOString().slice(0, 10);
+    const data = await checklistsService.getTodayStatus(req.auth!.branchId, dateStr);
+    sendSuccess(res, data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+attendanceRouter.post(
+  '/checklists/templates',
+  authenticate,
+  requirePermission(PERMISSIONS.ATTENDANCE_MANAGE),
+  validateBody(createTemplateSchema),
+  async (req, res, next) => {
+    try {
+      const created = await checklistsService.createTemplate({
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        ...req.body,
+      });
+      sendSuccess(res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+attendanceRouter.post(
+  '/checklists/submit',
+  authenticate,
+  requirePermission(PERMISSIONS.ATTENDANCE_SELF),
+  validateBody(submitChecklistSchema),
+  async (req, res, next) => {
+    try {
+      const created = await checklistsService.submitChecklist({
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        ...req.body,
+      });
+      sendSuccess(res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+attendanceRouter.post(
+  '/checklists/:id/review',
+  authenticate,
+  requirePermission(PERMISSIONS.ATTENDANCE_MANAGE),
+  async (req, res, next) => {
+    try {
+      const updated = await checklistsService.reviewSubmission({
+        branchId: req.auth!.branchId,
+        submissionId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        status: req.body?.status === 'flagged' ? 'flagged' : 'approved',
+        comment: String(req.body?.comment ?? 'Reviewed'),
+      });
       sendSuccess(res, updated);
     } catch (err) {
       next(err);
