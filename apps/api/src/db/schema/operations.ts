@@ -303,3 +303,37 @@ export const upsellEvents = pgTable(
   },
   (t) => [index('upsell_events_customer_idx').on(t.customerId, t.ruleId)],
 );
+
+export const virtualQueueTokens = pgTable(
+  'virtual_queue_tokens',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    tokenNumber: varchar('token_number', { length: 16 }).notNull(),
+    plateNumber: varchar('plate_number', { length: 20 }).notNull(),
+    plateFormatted: varchar('plate_formatted', { length: 28 }).notNull(),
+    phone: varchar('phone', { length: 20 }).notNull(),
+    priority: integer('priority').default(0).notNull(),
+    positionOrder: integer('position_order').notNull(),
+    status: varchar('status', { length: 24 }).default('waiting').notNull(),
+    bayNumber: varchar('bay_number', { length: 24 }),
+    calledAt: timestamp('called_at', { withTimezone: true }),
+    convertedOrderId: uuid('converted_order_id').references(() => serviceOrders.id, {
+      onDelete: 'set null',
+    }),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('virtual_queue_branch_token_idx').on(t.branchId, t.tokenNumber),
+    index('virtual_queue_branch_status_idx').on(
+      t.branchId,
+      t.status,
+      t.priority,
+      t.positionOrder,
+    ),
+  ],
+);
