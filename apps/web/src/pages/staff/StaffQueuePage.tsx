@@ -52,6 +52,14 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
       ),
   });
 
+  const acknowledgeCareMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      apiRequest(`/api/orders/${orderId}/acknowledge-care`, { method: 'POST' }),
+    onSuccess: () => {
+      pushToast({ title: 'Care instructions acknowledged', variant: 'success' });
+    },
+  });
+
   const advanceMutation = useMutation({
     mutationFn: async ({ orderId, status }: { orderId: string; status: OrderStatus }) => {
       if (!navigator.onLine) {
@@ -218,6 +226,16 @@ export function StaffQueuePage({ mineOnly = false }: { mineOnly?: boolean }) {
                       className="flex-1"
                     >
                       {step.label}
+                    </Button>
+                  )}
+                  {(order.status === ORDER_STATUS.RECEIVED || order.status === ORDER_STATUS.WAITING) && (
+                    <Button
+                      size="staff"
+                      variant="secondary"
+                      loading={acknowledgeCareMutation.isPending}
+                      onClick={() => acknowledgeCareMutation.mutate(order.id)}
+                    >
+                      I&apos;ve Read Care Notes
                     </Button>
                   )}
                   {order.status === ORDER_STATUS.QUALITY_CHECK && (

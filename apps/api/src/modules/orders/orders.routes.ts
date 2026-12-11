@@ -185,7 +185,7 @@ ordersRouter.get(
       );
       const gate = await careProfileService.isOrderCriticalAcknowledged(
         req.auth!.branchId,
-        orderDetail.order.id,
+        orderDetail.id,
         orderDetail.vehicle.id,
       );
       sendSuccess(res, { profile, ...gate });
@@ -249,7 +249,7 @@ ordersRouter.get(
       );
       const gate = await careProfileService.isOrderCriticalAcknowledged(
         req.auth!.branchId,
-        orderDetail.order.id,
+        orderDetail.id,
         orderDetail.vehicle.id,
       );
       sendSuccess(res, { profile, ...gate });
@@ -333,7 +333,7 @@ ordersRouter.get(
       );
       const gate = await careProfileService.isOrderCriticalAcknowledged(
         req.auth!.branchId,
-        orderDetail.order.id,
+        orderDetail.id,
         orderDetail.vehicle.id,
       );
       sendSuccess(res, { profile, ...gate });

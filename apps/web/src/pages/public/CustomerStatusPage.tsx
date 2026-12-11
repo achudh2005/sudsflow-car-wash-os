@@ -82,6 +82,36 @@ export function CustomerStatusPage() {
     refetchInterval: 15_000,
   });
 
+  const { data: garage } = useQuery({
+    queryKey: ['public-garage', token],
+    queryFn: () =>
+      apiRequest<{
+        vehicles: Array<{
+          id: string;
+          plateFormatted: string;
+          brand: string;
+          model: string;
+          careProfile: {
+            paintType: string;
+            restrictions: string[];
+            standingInstructions: string | null;
+          } | null;
+        }>;
+      }>(`/api/public/status/${token}/garage`),
+    enabled: Boolean(token),
+  });
+
+  const rebookGarageMutation = useMutation({
+    mutationFn: (vehicleId: string) =>
+      apiRequest(`/api/public/status/${token}/garage/${vehicleId}/rebook`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    onSuccess: () => {
+      pushToast({ title: 'Rebooking requested with your usual package!', variant: 'success' });
+    },
+  });
+
   const feedbackMutation = useMutation({
     mutationFn: () =>
       apiRequest<{ routedToGoogle: boolean; googleReviewUrl: string | null }>(
@@ -274,6 +304,46 @@ export function CustomerStatusPage() {
               </Button>
             </a>
           </div>
+        )}
+
+        {garage && garage.vehicles.length > 0 && (
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-sm">My Garage &amp; Care Preferences</h2>
+              <Badge variant="aqua">{garage.vehicles.length} vehicle(s)</Badge>
+            </div>
+            <div className="space-y-2">
+              {garage.vehicles.map((v) => (
+                <div
+                  key={v.id}
+                  className="p-3 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="font-mono font-bold text-sm">{v.plateFormatted}</div>
+                    <div className="text-xs text-[var(--sf-text-muted)]">
+                      {v.brand} {v.model}
+                      {v.careProfile?.paintType && v.careProfile.paintType !== 'standard'
+                        ? ` · ${v.careProfile.paintType.replace('_', ' ')}`
+                        : ''}
+                    </div>
+                    {v.careProfile?.standingInstructions && (
+                      <div className="text-xs text-[var(--sf-accent)] mt-0.5">
+                        {v.careProfile.standingInstructions}
+                      </div>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={rebookGarageMutation.isPending}
+                    onClick={() => rebookGarageMutation.mutate(v.id)}
+                  >
+                    Rebook Usual
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </Card>
         )}
       </div>
     </div>

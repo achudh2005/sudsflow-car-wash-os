@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-11-care-profile] - Car Care Profile & My Garage
+
+### Added
+- `vehicle_care_profiles` and `care_profile_acknowledgements` migration (`0009_care_profile.sql`) plus Batch 2 feature flags in `settings.ts` and `OwnerSettingsPage.tsx`.
+- Critical instruction wash gate in `orders.service.ts` requiring `POST /api/orders/:id/acknowledge-care` before `washing_started`.
+- Customer My Garage endpoints (`/api/public/status/:token/garage`) and UI in `CustomerStatusPage.tsx` + `StaffQueuePage.tsx`.
+
 ## [feat-10-doc-expiry] - Vehicle Document Expiry Tracker & Reminders
 
 ### Added
