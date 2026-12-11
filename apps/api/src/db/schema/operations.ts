@@ -337,3 +337,50 @@ export const virtualQueueTokens = pgTable(
     ),
   ],
 );
+
+export const evidenceRecords = pgTable(
+  'evidence_records',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    stage: varchar('stage', { length: 24 }).notNull(),
+    angle: varchar('angle', { length: 32 }).notNull(),
+    mediaUrl: text('media_url').notNull(),
+    sha256Hash: varchar('sha256_hash', { length: 64 }).notNull(),
+    capturedByUserId: uuid('captured_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    notes: text('notes'),
+    capturedAt: timestamp('captured_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('evidence_records_order_idx').on(t.orderId, t.stage)],
+);
+
+export const evidenceDisputes = pgTable(
+  'evidence_disputes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => serviceOrders.id, { onDelete: 'cascade' }),
+    caseNotes: text('case_notes').notNull(),
+    customerAcknowledged: boolean('customer_acknowledged').default(false).notNull(),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('evidence_disputes_order_idx').on(t.orderId)],
+);

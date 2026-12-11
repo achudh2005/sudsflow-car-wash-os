@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DEFAULT_FEATURE_FLAGS,
@@ -7,7 +8,7 @@ import {
 } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useToastStore } from '../../stores/useToastStore';
-import { Badge, Button, Card, EmptyState, ErrorState } from '../../components/carwash/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Input } from '../../components/carwash/ui';
 import { SoapSkeleton } from '../../components/carwash/WashLoaders';
 
 interface AuditRow {
@@ -43,6 +44,22 @@ interface IntegrityAlertItem {
 export function OwnerAuditPage() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
+  const [vaultOrderId, setVaultOrderId] = useState('');
+  const [vaultResult, setVaultResult] = useState<{
+    orderNumber: string;
+    disclaimer: string;
+    records: Array<{ id: string; stage: string; angle: string; sha256Hash: string; hashValid: boolean }>;
+  } | null>(null);
+
+  const verifyVaultMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{
+        orderNumber: string;
+        disclaimer: string;
+        records: Array<{ id: string; stage: string; angle: string; sha256Hash: string; hashValid: boolean }>;
+      }>(`/api/orders/${vaultOrderId.trim()}/evidence`),
+    onSuccess: (res) => setVaultResult(res),
+  });
 
   const { data: featureFlags } = useQuery({
     queryKey: ['feature-flags'],
@@ -250,6 +267,51 @@ export function OwnerAuditPage() {
               </tbody>
             </table>
           </div>
+        </Card>
+      )}
+
+      {(featureFlags ?? DEFAULT_FEATURE_FLAGS).evidenceVault && (
+        <Card className="space-y-3">
+          <h2 className="font-bold text-sm">Evidence Vault (Tamper-Evident Condition Reports)</h2>
+          <p className="text-xs text-[var(--sf-text-muted)]">
+            Verify SHA-256 hashes of check-in and delivery photos/videos for any order.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              label="Order ID (UUID)"
+              value={vaultOrderId}
+              onChange={(e) => setVaultOrderId(e.target.value)}
+              placeholder="Paste order UUID..."
+            />
+            <div className="flex items-end">
+              <Button
+                size="sm"
+                loading={verifyVaultMutation.isPending}
+                onClick={() => verifyVaultMutation.mutate()}
+                disabled={!vaultOrderId.trim()}
+              >
+                Verify Evidence Hashes
+              </Button>
+            </div>
+          </div>
+          {vaultResult && (
+            <div className="space-y-2 pt-2">
+              <div className="text-xs text-[var(--sf-text-muted)]">{vaultResult.disclaimer}</div>
+              {vaultResult.records.map((r) => (
+                <div
+                  key={r.id}
+                  className="p-2.5 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] flex items-center justify-between text-xs"
+                >
+                  <span className="font-mono">
+                    {r.stage} · {r.angle} · {r.sha256Hash.slice(0, 16)}…
+                  </span>
+                  <Badge variant={r.hashValid ? 'mint' : 'coral'}>
+                    {r.hashValid ? 'SHA-256 Valid' : 'Tamper Detected'}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       )}
     </div>

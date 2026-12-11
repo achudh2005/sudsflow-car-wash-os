@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asc, count, eq } from 'drizzle-orm';
 import { queueService } from '../orders/queue.service.js';
+import { evidenceService } from '../orders/evidence.service.js';
 import { getDb } from '../../db/index.js';
 import {
   branches,
@@ -112,6 +113,17 @@ publicRouter.get('/queue/board', async (_req, res, next) => {
   try {
     const board = await queueService.getLoungeBoard();
     sendSuccess(res, board);
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.get('/evidence/:orderId/verify', async (req, res, next) => {
+  try {
+    const verification = await evidenceService.verifyPublicOrderEvidence(
+      String(req.params.orderId),
+    );
+    sendSuccess(res, verification);
   } catch (err) {
     next(err);
   }

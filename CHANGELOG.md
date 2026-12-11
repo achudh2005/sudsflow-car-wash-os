@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-14-evidence-vault] - Evidence Vault (Tamper-Evident Condition Reports)
+
+### Added
+- `evidence_records` and `evidence_disputes` migration (`0012_evidence_vault.sql`).
+- Write-once evidence capture with server-side SHA-256 hashing (`evidence.service.ts`), public QR hash verification (`GET /api/public/evidence/:orderId/verify`), dispute notes, and retention purge.
+- Evidence Vault SHA-256 verifier panel in `OwnerAuditPage.tsx`.
+
 ## [feat-13-virtual-queue] - Virtual Queue with Live Position
 
 ### Added

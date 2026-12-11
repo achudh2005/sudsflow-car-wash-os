@@ -12,6 +12,7 @@ import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { etaService } from './eta.service.js';
 import { queueService } from './queue.service.js';
+import { evidenceService } from './evidence.service.js';
 import { careProfileService } from '../vehicles/care-profile.service.js';
 import { ordersService } from './orders.service.js';
 
@@ -285,6 +286,64 @@ ordersRouter.post(
   },
 );
 
+ordersRouter.get(
+  '/:id/evidence',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const vault = await evidenceService.getOrderVault(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      sendSuccess(res, vault);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/evidence',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const created = await evidenceService.captureEvidence({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        stage: req.body?.stage === 'delivery' ? 'delivery' : 'checkin',
+        angle: String(req.body?.angle ?? 'front'),
+        mediaUrl: String(req.body?.mediaUrl ?? ''),
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+      });
+      sendSuccess(res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/evidence/dispute',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const created = await evidenceService.addDisputeNote({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        caseNotes: String(req.body?.caseNotes ?? ''),
+      });
+      sendSuccess(res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 ordersRouter.post(
   '/:id/assign',
   authenticate,
@@ -343,6 +402,64 @@ ordersRouter.post(
         actorUserId: req.auth!.userId,
       });
       sendSuccess(res, ack, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.get(
+  '/:id/evidence',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const vault = await evidenceService.getOrderVault(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      sendSuccess(res, vault);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/evidence',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const created = await evidenceService.captureEvidence({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        stage: req.body?.stage === 'delivery' ? 'delivery' : 'checkin',
+        angle: String(req.body?.angle ?? 'front'),
+        mediaUrl: String(req.body?.mediaUrl ?? ''),
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+      });
+      sendSuccess(res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/evidence/dispute',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const created = await evidenceService.addDisputeNote({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        caseNotes: String(req.body?.caseNotes ?? ''),
+      });
+      sendSuccess(res, created, 201);
     } catch (err) {
       next(err);
     }
@@ -427,6 +544,64 @@ ordersRouter.post(
         actorUserId: req.auth!.userId,
       });
       sendSuccess(res, ack, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.get(
+  '/:id/evidence',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const vault = await evidenceService.getOrderVault(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      sendSuccess(res, vault);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/evidence',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const created = await evidenceService.captureEvidence({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        stage: req.body?.stage === 'delivery' ? 'delivery' : 'checkin',
+        angle: String(req.body?.angle ?? 'front'),
+        mediaUrl: String(req.body?.mediaUrl ?? ''),
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+      });
+      sendSuccess(res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/evidence/dispute',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const created = await evidenceService.addDisputeNote({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+        caseNotes: String(req.body?.caseNotes ?? ''),
+      });
+      sendSuccess(res, created, 201);
     } catch (err) {
       next(err);
     }

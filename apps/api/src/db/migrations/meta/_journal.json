@@ -13,6 +13,7 @@
     { "idx": 8, "version": "7", "when": 1796800700000, "tag": "0008_vehicle_doc_expiry", "breakpoints": true },
     { "idx": 9, "version": "7", "when": 1796800800000, "tag": "0009_care_profile", "breakpoints": true },
     { "idx": 10, "version": "7", "when": 1796800900000, "tag": "0010_concierge_bot", "breakpoints": true },
-    { "idx": 11, "version": "7", "when": 1796801000000, "tag": "0011_virtual_queue", "breakpoints": true }
+    { "idx": 11, "version": "7", "when": 1796801000000, "tag": "0011_virtual_queue", "breakpoints": true },
+    { "idx": 12, "version": "7", "when": 1796801100000, "tag": "0012_evidence_vault", "breakpoints": true }
   ]
 }
