@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDateIST } from '@sudsflow/shared';
+import { DEFAULT_FEATURE_FLAGS, formatDateIST, type FeatureFlags } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card } from '../../components/carwash/ui';
@@ -33,6 +33,40 @@ interface BranchAttendanceResponse {
 export function OwnerAttendancePage() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const checklistsEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).openingClosingChecklists;
+
+  const { data: checklistToday } = useQuery({
+    queryKey: ['checklists-today'],
+    queryFn: () =>
+      apiRequest<{
+        openingDone: boolean;
+        closingDone: boolean;
+        submissions: Array<{
+          id: string;
+          shiftType: string;
+          ownerStatus: string;
+          results: Array<{ itemId: string; label: string; status: string }>;
+        }>;
+      }>('/api/attendance/checklists/today'),
+    enabled: checklistsEnabled,
+  });
+
+  const reviewChecklistMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'approved' | 'flagged' }) =>
+      apiRequest(`/api/attendance/checklists/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ status, comment: `Marked ${status} by owner` }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['checklists-today'] });
+      pushToast({ title: 'Checklist reviewed', variant: 'success' });
+    },
+  });
 
   const { data } = useQuery({
     queryKey: ['branch-attendance'],
@@ -127,6 +161,67 @@ export function OwnerAttendancePage() {
           </div>
         )}
       </Card>
+
+      {checklistsEnabled && (
+        <Card className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-sm">Opening &amp; Closing Checklists</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Today&apos;s shift verification with photo proof
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Badge variant={checklistToday?.openingDone ? 'mint' : 'gold'}>
+                Opening: {checklistToday?.openingDone ? 'Done' : 'Pending'}
+              </Badge>
+              <Badge variant={checklistToday?.closingDone ? 'mint' : 'default'}>
+                Closing: {checklistToday?.closingDone ? 'Done' : 'Pending'}
+              </Badge>
+            </div>
+          </div>
+          {(checklistToday?.submissions ?? []).length === 0 ? (
+            <p className="text-xs text-[var(--sf-text-muted)]">No checklist submissions today.</p>
+          ) : (
+            <div className="divide-y divide-[var(--sf-border)]">
+              {(checklistToday?.submissions ?? []).map((sub) => (
+                <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-semibold uppercase">{sub.shiftType}</span> ·{' '}
+                    {sub.results.length} item(s) ·{' '}
+                    {sub.results.filter((r) => r.status === 'problem').length} problem(s)
+                  </div>
+                  {sub.ownerStatus === 'pending_review' ? (
+                    <div className="flex gap-1.5">
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          reviewChecklistMutation.mutate({ id: sub.id, status: 'approved' })
+                        }
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          reviewChecklistMutation.mutate({ id: sub.id, status: 'flagged' })
+                        }
+                      >
+                        Flag
+                      </Button>
+                    </div>
+                  ) : (
+                    <Badge variant={sub.ownerStatus === 'approved' ? 'mint' : 'coral'}>
+                      {sub.ownerStatus}
+                    </Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

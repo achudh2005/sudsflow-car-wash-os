@@ -2,6 +2,12 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-17-opening-closing-checklists] - Opening & Closing Checklists with Photo Proof
+
+### Added
+- `shift_checklist_templates` and `shift_checklist_submissions` migration (`0015_opening_closing_checklists.sql`), photo-proof enforcement for required/flagged items, cash drawer closing cross-check, and owner review API (`checklists.service.ts`).
+- Today's Opening & Closing Checklist review card in `OwnerAttendancePage.tsx`.
+
 ## [feat-16-utility-tracker] - Water & Power Tracker with Cost per Wash
 
 ### Added
