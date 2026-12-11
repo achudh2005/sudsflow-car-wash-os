@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDateIST, formatINRFromPaise, rupeesToPaise, type AccountingSummary } from '@sudsflow/shared';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  formatDateIST,
+  formatINRFromPaise,
+  rupeesToPaise,
+  type AccountingSummary,
+  type FeatureFlags,
+} from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { shareOrDownloadTextFile } from '../../lib/native';
 import { useToastStore } from '../../stores/useToastStore';
@@ -90,6 +97,50 @@ export function OwnerFinancePage() {
   const [refundModal, setRefundModal] = useState<PaymentRow | null>(null);
   const [refundRupees, setRefundRupees] = useState('');
   const [refundReason, setRefundReason] = useState('Customer requested adjustment');
+  const [utilType, setUtilType] = useState<'water_meter' | 'water_tanker' | 'electricity_meter'>('water_meter');
+  const [utilValue, setUtilValue] = useState('');
+  const [utilCostRupees, setUtilCostRupees] = useState('');
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const utilitiesEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).utilityTracker;
+
+  const { data: utilAnalytics } = useQuery({
+    queryKey: ['utilities-analytics'],
+    queryFn: () =>
+      apiRequest<{
+        summary: {
+          avgWaterLitresPerWash: number | null;
+          avgPowerUnitsPerWash: number | null;
+          avgUtilityCostPerWashPaise: number | null;
+          leakAlerts: Array<{ date: string; anomalyReason: string | null }>;
+        };
+      }>('/api/utilities/analytics'),
+    enabled: utilitiesEnabled,
+  });
+
+  const recordUtilityMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/api/utilities/readings', {
+        method: 'POST',
+        body: JSON.stringify({
+          readingDate: new Date().toISOString().slice(0, 10),
+          readingType: utilType,
+          ...(utilType === 'water_tanker'
+            ? { tankerLitres: Number(utilValue) || 0 }
+            : { meterValue: Number(utilValue) || 0 }),
+          totalCostPaise: rupeesToPaise(utilCostRupees || '0'),
+        }),
+      }),
+    onSuccess: () => {
+      setUtilValue('');
+      setUtilCostRupees('');
+      void qc.invalidateQueries({ queryKey: ['utilities-analytics'] });
+      pushToast({ title: 'Utility reading recorded', variant: 'success' });
+    },
+  });
 
   const { data: summary } = useQuery({
     queryKey: ['financial-summary'],
@@ -574,6 +625,71 @@ export function OwnerFinancePage() {
           </Button>
         </form>
       </Modal>
+
+      {utilitiesEnabled && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-sm">Water &amp; Power Cost per Wash</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Avg Water:{' '}
+                {utilAnalytics?.summary?.avgWaterLitresPerWash !== null &&
+                utilAnalytics?.summary?.avgWaterLitresPerWash !== undefined
+                  ? `${utilAnalytics.summary.avgWaterLitresPerWash} L/wash`
+                  : 'No data yet'}{' '}
+                · Avg Power:{' '}
+                {utilAnalytics?.summary?.avgPowerUnitsPerWash !== null &&
+                utilAnalytics?.summary?.avgPowerUnitsPerWash !== undefined
+                  ? `${utilAnalytics.summary.avgPowerUnitsPerWash} kWh/wash`
+                  : 'No data yet'}{' '}
+                · Cost/Wash:{' '}
+                {utilAnalytics?.summary?.avgUtilityCostPerWashPaise !== null &&
+                utilAnalytics?.summary?.avgUtilityCostPerWashPaise !== undefined
+                  ? formatINRFromPaise(utilAnalytics.summary.avgUtilityCostPerWashPaise)
+                  : '—'}
+              </p>
+            </div>
+            {(utilAnalytics?.summary?.leakAlerts?.length ?? 0) > 0 && (
+              <Badge variant="coral">
+                {utilAnalytics!.summary.leakAlerts.length} Leak / Spike Alert(s)
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 items-end">
+            <select
+              value={utilType}
+              onChange={(e) =>
+                setUtilType(e.target.value as 'water_meter' | 'water_tanker' | 'electricity_meter')
+              }
+              className="min-h-[44px] px-3 rounded-xl bg-[var(--sf-surface-raised)] border border-[var(--sf-border)] text-xs"
+            >
+              <option value="water_meter">Water Meter (L)</option>
+              <option value="water_tanker">Water Tanker (L)</option>
+              <option value="electricity_meter">Electricity Meter (kWh)</option>
+            </select>
+            <Input
+              label={utilType === 'water_tanker' ? 'Litres Delivered' : 'Meter Reading'}
+              type="number"
+              value={utilValue}
+              onChange={(e) => setUtilValue(e.target.value)}
+            />
+            <Input
+              label="Total Cost (₹)"
+              type="number"
+              value={utilCostRupees}
+              onChange={(e) => setUtilCostRupees(e.target.value)}
+            />
+            <Button
+              size="sm"
+              loading={recordUtilityMutation.isPending}
+              disabled={!utilValue}
+              onClick={() => recordUtilityMutation.mutate()}
+            >
+              Record Reading
+            </Button>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

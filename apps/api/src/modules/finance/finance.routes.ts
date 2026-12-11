@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   PERMISSIONS,
   createExpenseSchema,
@@ -11,6 +12,7 @@ import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { financeService } from './finance.service.js';
 import { paymentLinksService } from './payment-links.service.js';
+import { utilitiesService } from './utilities.service.js';
 
 export const financeRouter = Router();
 
@@ -284,6 +286,54 @@ financeRouter.post(
         rawBody,
       });
       sendSuccess(res, result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const recordUtilitySchema = z.object({
+  readingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  readingType: z.enum(['water_meter', 'water_tanker', 'electricity_meter']),
+  meterValue: z.number().int().min(0).nullable().optional(),
+  tankerLitres: z.number().int().min(0).optional(),
+  unitRatePaise: z.number().int().min(0).default(0),
+  totalCostPaise: z.number().int().min(0).optional(),
+  photoUrl: z.string().optional(),
+  notes: z.string().max(400).optional(),
+});
+
+financeRouter.get(
+  '/utilities/analytics',
+  authenticate,
+  requirePermission(PERMISSIONS.FINANCE_REPORTS),
+  async (req, res, next) => {
+    try {
+      const benchmark = Number(req.query.benchmarkLitres ?? 140);
+      const data = await utilitiesService.getAnalytics(
+        req.auth!.branchId,
+        Number.isFinite(benchmark) ? benchmark : 140,
+      );
+      sendSuccess(res, data);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+financeRouter.post(
+  '/utilities/readings',
+  authenticate,
+  requirePermission(PERMISSIONS.EXPENSES_MANAGE),
+  validateBody(recordUtilitySchema),
+  async (req, res, next) => {
+    try {
+      const created = await utilitiesService.recordReading({
+        branchId: req.auth!.branchId,
+        actorUserId: req.auth!.userId,
+        ...req.body,
+      });
+      sendSuccess(res, created, 201);
     } catch (err) {
       next(err);
     }
