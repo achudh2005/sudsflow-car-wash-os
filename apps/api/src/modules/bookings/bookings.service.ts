@@ -4,8 +4,6 @@ import { bookings, customers, vehicles } from '../../db/schema/index.js';
 import { Errors } from '../../utils/errors.js';
 import { equipmentService } from '../inventory/equipment.service.js';
 
-const MAX_BAYS_PER_HOUR = 4;
-
 export class BookingsService {
   async list(branchId: string) {
     const db = getDb();
