@@ -11,6 +11,7 @@ import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { etaService } from './eta.service.js';
+import { careProfileService } from '../vehicles/care-profile.service.js';
 import { ordersService } from './orders.service.js';
 
 export const ordersRouter = Router();
@@ -168,6 +169,50 @@ ordersRouter.put(
   },
 );
 
+ordersRouter.get(
+  '/:id/care-profile',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const orderDetail = await ordersService.getById(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      const profile = await careProfileService.getByVehicleId(
+        req.auth!.branchId,
+        orderDetail.vehicle.id,
+      );
+      const gate = await careProfileService.isOrderCriticalAcknowledged(
+        req.auth!.branchId,
+        orderDetail.order.id,
+        orderDetail.vehicle.id,
+      );
+      sendSuccess(res, { profile, ...gate });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/acknowledge-care',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const ack = await careProfileService.acknowledgeForOrder({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+      });
+      sendSuccess(res, ack, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 ordersRouter.post(
   '/:id/assign',
   authenticate,
@@ -182,6 +227,50 @@ ordersRouter.post(
         req.body,
       );
       sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.get(
+  '/:id/care-profile',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const orderDetail = await ordersService.getById(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      const profile = await careProfileService.getByVehicleId(
+        req.auth!.branchId,
+        orderDetail.vehicle.id,
+      );
+      const gate = await careProfileService.isOrderCriticalAcknowledged(
+        req.auth!.branchId,
+        orderDetail.order.id,
+        orderDetail.vehicle.id,
+      );
+      sendSuccess(res, { profile, ...gate });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/acknowledge-care',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const ack = await careProfileService.acknowledgeForOrder({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+      });
+      sendSuccess(res, ack, 201);
     } catch (err) {
       next(err);
     }
@@ -222,6 +311,50 @@ ordersRouter.post(
         req.body,
       );
       sendSuccess(res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.get(
+  '/:id/care-profile',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_READ),
+  async (req, res, next) => {
+    try {
+      const orderDetail = await ordersService.getById(
+        req.auth!.branchId,
+        String(req.params.id),
+      );
+      const profile = await careProfileService.getByVehicleId(
+        req.auth!.branchId,
+        orderDetail.vehicle.id,
+      );
+      const gate = await careProfileService.isOrderCriticalAcknowledged(
+        req.auth!.branchId,
+        orderDetail.order.id,
+        orderDetail.vehicle.id,
+      );
+      sendSuccess(res, { profile, ...gate });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+ordersRouter.post(
+  '/:id/acknowledge-care',
+  authenticate,
+  requirePermission(PERMISSIONS.ORDERS_UPDATE_STATUS),
+  async (req, res, next) => {
+    try {
+      const ack = await careProfileService.acknowledgeForOrder({
+        branchId: req.auth!.branchId,
+        orderId: String(req.params.id),
+        actorUserId: req.auth!.userId,
+      });
+      sendSuccess(res, ack, 201);
     } catch (err) {
       next(err);
     }
