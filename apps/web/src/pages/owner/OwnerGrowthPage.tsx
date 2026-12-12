@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDateIST, formatINRFromPaise } from '@sudsflow/shared';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  formatDateIST,
+  formatINRFromPaise,
+  type FeatureFlags,
+} from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card, Input, Modal } from '../../components/carwash/ui';
@@ -31,6 +36,61 @@ export function OwnerGrowthPage() {
   const [couponOpen, setCouponOpen] = useState(false);
   const [code, setCode] = useState('');
   const [discountValue, setDiscountValue] = useState('15');
+
+  const { data: featureFlags } = useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: () => apiRequest<FeatureFlags>('/api/settings/features'),
+  });
+  const flashEnabled = (featureFlags ?? DEFAULT_FEATURE_FLAGS).flashAutopilot;
+
+  const { data: flashDash } = useQuery({
+    queryKey: ['flash-autopilot'],
+    queryFn: () =>
+      apiRequest<{
+        utilisation: { activeOrders: number; availableBays: number; utilisationPct: number };
+        totals: {
+          messagesSent: number;
+          redemptions: number;
+          incrementalRevenuePaise: number;
+          discountCostPaise: number;
+        };
+        campaigns: Array<{
+          id: string;
+          status: string;
+          discountPercent: number;
+          messagesSent: number;
+          utilisationPct: number;
+        }>;
+      }>('/api/growth/flash-autopilot'),
+    enabled: flashEnabled,
+  });
+
+  const proposeFlashMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ quietWindowDetected: boolean }>('/api/growth/flash-autopilot/propose', {
+        method: 'POST',
+        body: JSON.stringify({ autopilot: false, discountPercent: 15 }),
+      }),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['flash-autopilot'] });
+      pushToast({
+        title: res.quietWindowDetected ? 'Flash offer proposed' : 'Bays are busy — no quiet offer needed',
+        variant: 'default',
+      });
+    },
+  });
+
+  const approveFlashMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<{ dispatchedCount: number }>(`/api/growth/flash-autopilot/${id}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['flash-autopilot'] });
+      pushToast({ title: `Sent to ${res.dispatchedCount} opted-in customer(s)`, variant: 'success' });
+    },
+  });
 
   const { data: seg } = useQuery({
     queryKey: ['growth-segments'],
@@ -147,6 +207,50 @@ export function OwnerGrowthPage() {
           <Button type="submit" loading={createCoupon.isPending} className="w-full">Save Coupon</Button>
         </form>
       </Modal>
+
+      {flashEnabled && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-sm">Flash Offer Autopilot (Quiet Hours)</h2>
+              <p className="text-xs text-[var(--sf-text-muted)]">
+                Live Bay Utilisation: {flashDash?.utilisation.utilisationPct ?? 0}% · Sent:{' '}
+                {flashDash?.totals.messagesSent ?? 0} · Revenue:{' '}
+                {formatINRFromPaise(flashDash?.totals.incrementalRevenuePaise ?? 0)}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              loading={proposeFlashMutation.isPending}
+              onClick={() => proposeFlashMutation.mutate()}
+            >
+              Detect Quiet Window &amp; Propose
+            </Button>
+          </div>
+          {(flashDash?.campaigns ?? []).length > 0 && (
+            <div className="divide-y divide-[var(--sf-border)]">
+              {flashDash!.campaigns.slice(0, 6).map((c) => (
+                <div key={c.id} className="py-2.5 flex items-center justify-between text-xs">
+                  <span>
+                    {c.discountPercent}% OFF ({c.utilisationPct}% util) · {c.messagesSent} sent
+                  </span>
+                  {c.status === 'proposed' ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => approveFlashMutation.mutate(c.id)}
+                    >
+                      Approve &amp; Send
+                    </Button>
+                  ) : (
+                    <Badge variant={c.status === 'sent' ? 'mint' : 'default'}>{c.status}</Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-20-flash-autopilot] - Flash Offer Autopilot for Quiet Hours
+
+### Added
+- `flash_offer_campaigns` and `flash_offer_dispatches` migration (`0017_flash_autopilot.sql`).
+- Live bay utilisation quiet-window detector (`flash-autopilot.service.ts`) with quiet-hours guardrails, opt-in enforcement, minimum customer gap deduplication, daily budget cap, unique single-use coupon generation, and auto-stop when bays fill.
+- Flash Offer Autopilot panel in `OwnerGrowthPage.tsx`.
+
 ## [feat-19-demand-forecast] - Demand Forecast & Staffing Planner
 
 ### Added
