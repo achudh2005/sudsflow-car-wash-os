@@ -184,3 +184,46 @@ export const campaignRecipients = pgTable(
   },
   (t) => [index('campaign_recipients_camp_idx').on(t.campaignId)],
 );
+
+export const flashOfferCampaigns = pgTable(
+  'flash_offer_campaigns',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    status: varchar('status', { length: 24 }).default('proposed').notNull(),
+    utilisationPct: integer('utilisation_pct').default(0).notNull(),
+    discountPercent: integer('discount_percent').default(15).notNull(),
+    maxMessages: integer('max_messages').default(20).notNull(),
+    dailyBudgetPaise: integer('daily_budget_paise').default(200000).notNull(),
+    minGapDays: integer('min_gap_days').default(14).notNull(),
+    windowLabel: varchar('window_label', { length: 64 }).default('Next 2 hours').notNull(),
+    messagesSent: integer('messages_sent').default(0).notNull(),
+    redemptions: integer('redemptions').default(0).notNull(),
+    incrementalRevenuePaise: integer('incremental_revenue_paise').default(0).notNull(),
+    discountCostPaise: integer('discount_cost_paise').default(0).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('flash_campaigns_branch_idx').on(t.branchId, t.status)],
+);
+
+export const flashOfferDispatches = pgTable(
+  'flash_offer_dispatches',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'restrict' }),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => flashOfferCampaigns.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    couponCode: varchar('coupon_code', { length: 32 }).notNull().unique(),
+    redeemed: boolean('redeemed').default(false).notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('flash_dispatches_cust_sent_idx').on(t.customerId, t.sentAt)],
+);
