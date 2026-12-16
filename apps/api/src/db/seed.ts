@@ -179,6 +179,20 @@ export async function seedDatabase(db: SudsDb = getDb()): Promise<{
     })
     .returning();
 
+  const achudhHash = await argon2.hash('Achudh@2005');
+  await db
+    .insert(users)
+    .values({
+      branchId: branch.id,
+      roleId: roleMap.get(ROLE_SLUGS.OWNER)!,
+      fullName: 'Achudh Shaji',
+      email: 'achudhshaji@gmail.com',
+      phone: '+919847000099',
+      passwordHash: achudhHash,
+      mustChangePassword: false,
+    })
+    .onConflictDoNothing();
+
   const [managerUser] = await db
     .insert(users)
     .values({
