@@ -6,6 +6,7 @@ export * from './utils/escpos.js';
 export * from './utils/incentives.js';
 export * from './utils/utilities.js';
 export * from './utils/forecast.js';
+export * from './utils/futuristic.js';
 export * from './utils/accounting.js';
 export * from './schemas/common.js';
 export * from './schemas/auth.js';
