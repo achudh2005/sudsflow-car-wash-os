@@ -5,6 +5,7 @@ import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TRANSITIONS,
   formatINRFromPaise,
+  simulateQueueDrain,
   type OrderStatus,
 } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
@@ -72,6 +73,13 @@ export function OwnerOrdersBoardPage() {
   const [assignOrderId, setAssignOrderId] = useState<string | null>(null);
   const [actionOrder, setActionOrder] = useState<BoardOrder | null>(null);
   const [draggedOrderId, setDraggedOrderId] = useState<string | null>(null);
+  const [extraBoostPct, setExtraBoostPct] = useState(20);
+
+  const { data: optimalBay } = useQuery({
+    queryKey: ['optimal-bay'],
+    queryFn: () =>
+      apiRequest<{ recommendedBay: string | null }>('/api/ops-pro/optimal-bay'),
+  });
 
   const { data: orders, isLoading } = useQuery({
     queryKey: ['orders', 'board', search],
@@ -144,6 +152,38 @@ export function OwnerOrdersBoardPage() {
               {v}
             </Button>
           ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] text-xs">
+        <div>
+          <span className="text-[var(--sf-text-muted)]">Optimal Next Bay: </span>
+          <strong className="text-[var(--sf-accent)]">
+            {optimalBay?.recommendedBay ?? 'Bay 1'}
+          </strong>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[var(--sf-text-muted)]">Bottleneck Simulator (+{extraBoostPct}% crew):</span>
+          <input
+            type="range"
+            min={0}
+            max={60}
+            step={10}
+            value={extraBoostPct}
+            onChange={(e) => setExtraBoostPct(Number(e.target.value))}
+          />
+          <strong className="tabular-nums text-[var(--sf-mint)]">
+            ~
+            {
+              simulateQueueDrain({
+                queueLength: activeOrders.length,
+                activeBays: 3,
+                avgMinutesPerCar: 35,
+                extraStaffBoostPct: extraBoostPct,
+              }).totalDrainMinutes
+            }{' '}
+            min to drain
+          </strong>
         </div>
       </div>
 
