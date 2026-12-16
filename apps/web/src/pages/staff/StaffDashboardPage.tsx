@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   DEFAULT_FEATURE_FLAGS,
   ORDER_STATUS_LABELS,
+  computeChemicalDosage,
   formatINRFromPaise,
   type FeatureFlags,
   type OrderStatus,
+  type VehicleCategory,
 } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -38,6 +41,9 @@ interface LiveTargetData {
 export function StaffDashboardPage() {
   const user = useAuthStore((s) => s.user);
   const { isOnline, pendingCount } = useRealtimeSync();
+  const [outdoorContrast, setOutdoorContrast] = useState(false);
+  const [gloveMode, setGloveMode] = useState(false);
+  const [dosageCat, setDosageCat] = useState<VehicleCategory>('suv');
 
   const { data: featureFlags } = useQuery({
     queryKey: ['feature-flags'],
@@ -57,7 +63,9 @@ export function StaffDashboardPage() {
   });
 
   return (
-    <div className="space-y-5 max-w-xl mx-auto">
+    <div
+      className={`space-y-5 max-w-xl mx-auto ${outdoorContrast ? 'contrast-125 brightness-105' : ''} ${gloveMode ? 'text-base' : ''}`}
+    >
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -112,6 +120,66 @@ export function StaffDashboardPage() {
             )}
             %
           </div>
+        </Card>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size={gloveMode ? 'staff' : 'sm'}
+          variant={outdoorContrast ? 'primary' : 'secondary'}
+          onClick={() => setOutdoorContrast((v) => !v)}
+        >
+          {outdoorContrast ? 'Sunlight High-Contrast: ON' : 'Sunlight High-Contrast'}
+        </Button>
+        <Button
+          type="button"
+          size={gloveMode ? 'staff' : 'sm'}
+          variant={gloveMode ? 'primary' : 'secondary'}
+          onClick={() => setGloveMode((v) => !v)}
+        >
+          {gloveMode ? 'Wet-Glove Tap Mode: ON' : 'Wet-Glove Tap Mode'}
+        </Button>
+      </div>
+
+      {(featureFlags ?? DEFAULT_FEATURE_FLAGS).chemicalDosage && (
+        <Card className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-bold">Chemical Dilution &amp; Dosing Guide</span>
+            <select
+              value={dosageCat}
+              onChange={(e) => setDosageCat(e.target.value as VehicleCategory)}
+              className="rounded-lg bg-[var(--sf-surface)] border border-[var(--sf-border)] px-2 py-1 text-xs"
+            >
+              <option value="two_wheeler">2-Wheeler</option>
+              <option value="hatchback">Hatchback</option>
+              <option value="sedan">Sedan</option>
+              <option value="suv">SUV</option>
+            </select>
+          </div>
+          {(() => {
+            const d = computeChemicalDosage({ category: dosageCat, dirtLevel: 'medium' });
+            return (
+              <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                <div className="p-2 rounded-lg bg-[var(--sf-surface)]">
+                  <div className="font-bold text-[var(--sf-accent)]">{d.snowFoamMl}ml</div>
+                  <div className="text-[var(--sf-text-muted)]">Snow Foam</div>
+                </div>
+                <div className="p-2 rounded-lg bg-[var(--sf-surface)]">
+                  <div className="font-bold text-[var(--sf-accent)]">{d.apcMl}ml</div>
+                  <div className="text-[var(--sf-text-muted)]">APC</div>
+                </div>
+                <div className="p-2 rounded-lg bg-[var(--sf-surface)]">
+                  <div className="font-bold text-[var(--sf-accent)]">{d.tyreDressingMl}ml</div>
+                  <div className="text-[var(--sf-text-muted)]">Tyre Gel</div>
+                </div>
+                <div className="p-2 rounded-lg bg-[var(--sf-surface)]">
+                  <div className="font-bold text-[var(--sf-accent)]">{d.ceramicSprayMl}ml</div>
+                  <div className="text-[var(--sf-text-muted)]">Ceramic</div>
+                </div>
+              </div>
+            );
+          })()}
         </Card>
       )}
 

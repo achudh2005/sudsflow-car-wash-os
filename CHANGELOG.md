@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-batch4-36-50-smart-ops] - Batch 4: Next-Gen Operations, Bay Telemetry & Staff Superpowers (Features 36–50)
+
+### Added
+- `/api/ops-pro` routes & `ops-pro.service.ts` with Live Bay Sensor Telemetry & Alerts, Chemical Dilution & Dosing Calculator, Staff Wellness Score, Shift Swap Marketplace, NFC/QR Key Rack Locator, Optimal Bay Balancer, Low-Stock Reorder PO Drafts, Bottleneck Queue-Drain Simulator, and Digital SOP Guides.
+- `futuristic-ops.test.ts` covering telemetry alerts, chemical dosing, shift swaps, key rack, optimal bay, and RBAC on bottleneck simulator.
+- Sunlight High-Contrast & Wet-Glove Tap Mode toggles + Chemical Dilution Guide in `StaffDashboardPage.tsx`, and Optimal Next Bay & Bottleneck Simulator in `OwnerOrdersBoardPage.tsx`.
+
 ## [feat-batch3-21-35-ai-cx] - Batch 3: Futuristic Customer Experience & Smart AI Studio (Features 21–35)
 
 ### Added
