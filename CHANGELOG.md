@@ -2,6 +2,13 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-batch5-51-70-fleet-eco] - Batch 5: Autonomous Retention, EV/Fleet & Enterprise Ecosystem (Features 51–70)
+
+### Added
+- `/api/enterprise` & `GET /api/public/studio-metrics` routes (`enterprise.service.ts`, `enterprise.routes.ts`) with EV High-Voltage Safety Protocol, Corporate/Taxi Fleet Portal, Ceramic Coating Warranty Tracker, Dynamic Peak/Off-Peak Pricing, AI Review Reply Assistant, AI Customer Churn Radar, Multi-Branch Benchmark Leaderboard, EOD Owner Digest, GSTR-1/Tally JSON Export, Partner Cross-Promo Vouchers, Owner Voice KPI Query, Backup Health Heartbeat, and Public Eco Transparency Board.
+- `futuristic-enterprise.test.ts` verifying RBAC and all Batch 5 endpoints.
+- AI Churn Radar, Multi-Branch Benchmarks, and GSTR-1/Tally Export in `OwnerReportsPage.tsx`, plus Public Eco Transparency badge in `HomePage.tsx`.
+
 ## [feat-batch4-36-50-smart-ops] - Batch 4: Next-Gen Operations, Bay Telemetry & Staff Superpowers (Features 36–50)
 
 ### Added
