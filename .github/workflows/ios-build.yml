@@ -32,8 +32,8 @@ jobs:
 
       - name: Build shared & web bundle
         env:
-          VITE_API_URL: ${{ secrets.PRODUCTION_API_URL }}
-          VITE_WS_URL: ${{ secrets.PRODUCTION_WS_URL }}
+          VITE_API_URL: ${{ secrets.PRODUCTION_API_URL || 'https://sudsflow.54.79.20.200.sslip.io' }}
+          VITE_WS_URL: ${{ secrets.PRODUCTION_WS_URL || 'https://sudsflow.54.79.20.200.sslip.io' }}
         run: npm run build --workspace=@sudsflow/shared && npm run build --workspace=@sudsflow/web
 
       - name: Sync Capacitor iOS

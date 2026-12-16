@@ -1,7 +1,23 @@
 import { useAuthStore } from '../stores/useAuthStore';
 
+export const DEFAULT_MOBILE_API_URL = 'https://sudsflow.54.79.20.200.sslip.io';
+
+export function isNativeCapacitorShell(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.location.protocol === 'capacitor:') return true;
+  // Capacitor Android serves bundled assets from https://localhost (no port) in production
+  return (
+    window.location.hostname === 'localhost' &&
+    !window.location.port &&
+    !import.meta.env.DEV
+  );
+}
+
 export function getApiBase(): string {
-  return (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+  const configured = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+  if (configured) return configured;
+  if (isNativeCapacitorShell()) return DEFAULT_MOBILE_API_URL;
+  return '';
 }
 
 export class ApiClientError extends Error {
@@ -56,6 +72,13 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success) {
+    if (res.ok && !json) {
+      throw new ApiClientError(
+        res.status,
+        'ERR_NON_JSON_RESPONSE',
+        'API returned HTML instead of JSON. Check that the SudsFlow backend is running.',
+      );
+    }
     const err = json?.error ?? {
       code: 'ERR_NETWORK',
       message: 'Unable to reach SudsFlow API server.',
