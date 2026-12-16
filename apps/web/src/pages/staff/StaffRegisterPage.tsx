@@ -5,8 +5,10 @@ import {
   DEFAULT_FEATURE_FLAGS,
   VEHICLE_CATEGORIES,
   VEHICLE_CATEGORY_LABELS,
+  analyzePaintCondition,
   formatINRFromPaise,
   normalizeIndianPlate,
+  recommendPackage,
   type FeatureFlags,
   type VehicleCategory,
 } from '@sudsflow/shared';
@@ -15,6 +17,7 @@ import { enqueueOutboxEvent } from '../../lib/outbox';
 import { useToastStore } from '../../stores/useToastStore';
 import { Badge, Button, Card, Input, PlateInput } from '../../components/carwash/ui';
 import { PlateScannerModal } from '../../components/carwash/PlateScannerModal';
+import { VoiceCheckInButton } from '../../components/carwash/VoiceCheckInButton';
 import { SparkleGleamIcon, VehicleSilhouette } from '../../components/carwash/CarWashIcons';
 
 interface LookupResult {
@@ -72,6 +75,8 @@ export function StaffRegisterPage() {
   const [arrivalPhoto, setArrivalPhoto] = useState<string | undefined>();
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [dismissedRules, setDismissedRules] = useState<string[]>([]);
+  const [paintType, setPaintType] = useState<'standard' | 'matte' | 'ceramic_coated' | 'wrapped' | 'vintage'>('standard');
+  const [parkedOutdoors, setParkedOutdoors] = useState(false);
 
   const { data: featureFlags } = useQuery({
     queryKey: ['feature-flags'],
@@ -236,6 +241,18 @@ export function StaffRegisterPage() {
                   Scan Plate
                 </Button>
               )}
+              {(featureFlags ?? DEFAULT_FEATURE_FLAGS).voiceCheckIn && (
+                <VoiceCheckInButton
+                  onParsed={(res, raw) => {
+                    if (res.plateCandidate) {
+                      setPlateNumber(normalizeIndianPlate(res.plateCandidate));
+                      pushToast({ title: 'Voice plate captured', description: res.plateCandidate });
+                    } else {
+                      pushToast({ title: 'Voice command heard', description: raw });
+                    }
+                  }}
+                />
+              )}
             </div>
             {arrivalPhoto && (
               <div className="flex items-center gap-2 text-xs text-[var(--sf-mint)]">
@@ -282,6 +299,64 @@ export function StaffRegisterPage() {
               required
             />
           </div>
+
+          {(featureFlags ?? DEFAULT_FEATURE_FLAGS).aiPaintAnalyzer && (
+            <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-cyan-300">
+                  AI Paint &amp; Package Advisor
+                </span>
+                <div className="flex items-center gap-2 text-xs">
+                  <select
+                    value={paintType}
+                    onChange={(e) =>
+                      setPaintType(
+                        e.target.value as
+                          | 'standard'
+                          | 'matte'
+                          | 'ceramic_coated'
+                          | 'wrapped'
+                          | 'vintage',
+                      )
+                    }
+                    className="rounded bg-slate-900 border border-slate-700 px-2 py-1 text-xs"
+                  >
+                    <option value="standard">Standard Paint</option>
+                    <option value="matte">Matte Finish</option>
+                    <option value="ceramic_coated">Ceramic Coated</option>
+                    <option value="wrapped">Vinyl Wrapped</option>
+                    <option value="vintage">Vintage</option>
+                  </select>
+                  <label className="flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={parkedOutdoors}
+                      onChange={(e) => setParkedOutdoors(e.target.checked)}
+                    />
+                    <span>Outdoor</span>
+                  </label>
+                </div>
+              </div>
+              {(() => {
+                const paint = analyzePaintCondition({
+                  paintType,
+                  daysSinceLastWash: 18,
+                  parkedOutdoors,
+                });
+                const pkgRec = recommendPackage({
+                  parkedOutdoors,
+                  daysSinceWash: 18,
+                  hasPetsOrKids: false,
+                });
+                return (
+                  <p className="text-xs text-[var(--sf-text-muted)]">
+                    Swirl risk: <strong className="uppercase">{paint.severity}</strong> ({paint.riskScore}%) ·{' '}
+                    {paint.recommendation} · Suggested tier: <strong>{pkgRec.recommendedTier}</strong>
+                  </p>
+                );
+              })()}
+            </div>
+          )}
 
           <div className="space-y-2">
             <label className="block text-sm font-medium">Vehicle Category</label>

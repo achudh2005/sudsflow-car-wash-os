@@ -35,6 +35,7 @@ import { reportsRouter } from './modules/reports/reports.routes.js';
 import { aiRouter } from './modules/ai/ai.routes.js';
 import { branchesRouter } from './modules/branches/branches.routes.js';
 import { approvalsRouter } from './modules/approvals/approvals.routes.js';
+import { cxRouter, publicCxRouter } from './modules/futuristic/cx.routes.js';
 import { financeService } from './modules/finance/finance.service.js';
 import { peopleService } from './modules/people/people.service.js';
 import { sendSuccess } from './utils/response.js';
@@ -91,6 +92,7 @@ export function createApp() {
 
   app.use('/api/public', publicRouter);
   app.use('/api/public', customerStatusRouter);
+  app.use('/api/public/cx', publicCxRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/employees', employeesRouter);
   app.use('/api/settings', settingsRouter);
@@ -113,6 +115,7 @@ export function createApp() {
   app.use('/api/ai', aiRouter);
   app.use('/api/branches', branchesRouter);
   app.use('/api/approvals', approvalsRouter);
+  app.use('/api/cx', cxRouter);
   app.use('/api', financeRouter);
 
   app.get(

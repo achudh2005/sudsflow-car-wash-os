@@ -3,9 +3,11 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
+  CUSTOMER_TRANSLATIONS,
   ORDER_STATUS,
   ORDER_STATUS_LABELS,
   formatINRFromPaise,
+  type CustomerLang,
   type OrderStatus,
 } from '@sudsflow/shared';
 import { apiRequest } from '../../lib/api';
@@ -71,10 +73,65 @@ export function CustomerStatusPage() {
   const { token } = useParams<{ token: string }>();
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
-  const [lang, setLang] = useState<'en' | 'ml'>('en');
+  const [lang, setLang] = useState<CustomerLang>('en');
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [googleUrl, setGoogleUrl] = useState<string | null>(null);
+  const [tipSentPaise, setTipSentPaise] = useState<number | null>(null);
+  const [rainCoupon, setRainCoupon] = useState<string | null>(null);
+
+  const { data: ecoMetrics } = useQuery({
+    queryKey: ['public-cx-eco'],
+    queryFn: () =>
+      apiRequest<{ available: boolean; litresSaved: number; label: string }>('/api/public/cx/eco'),
+  });
+
+  const { data: valetInfo } = useQuery({
+    queryKey: ['public-cx-valet', token],
+    queryFn: () =>
+      apiRequest<{
+        trip: {
+          id: string;
+          tripType: string;
+          driverName: string;
+          handoverOtp: string;
+          status: string;
+        } | null;
+      }>(`/api/public/cx/valet/${token}`),
+    enabled: Boolean(token),
+  });
+
+  const { data: loungeInfo } = useQuery({
+    queryKey: ['public-cx-lounge'],
+    queryFn: () =>
+      apiRequest<{ wifiSsid: string; wifiGuestPass: string; amenities: string[] }>(
+        '/api/public/cx/lounge',
+      ),
+  });
+
+  const tipMutation = useMutation({
+    mutationFn: (amountPaise: number) =>
+      apiRequest('/api/public/cx/tip', {
+        method: 'POST',
+        body: JSON.stringify({ statusToken: token, amountPaise }),
+      }),
+    onSuccess: (_res, amountPaise) => {
+      setTipSentPaise(amountPaise);
+      pushToast({ title: `Thank you! Tip of ${formatINRFromPaise(amountPaise)} sent to crew.` });
+    },
+  });
+
+  const rainMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ couponCode: string }>('/api/public/cx/rain-guarantee', {
+        method: 'POST',
+        body: JSON.stringify({ statusToken: token, weatherCondition: 'Rain' }),
+      }),
+    onSuccess: (res) => {
+      setRainCoupon(res.couponCode);
+      pushToast({ title: `48h Rain Guarantee Activated: ${res.couponCode}` });
+    },
+  });
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['customer-status', token],
@@ -170,13 +227,22 @@ export function CustomerStatusPage() {
               {data.business?.businessName ?? 'SudsFlow Studio'}
             </span>
           </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setLang(lang === 'en' ? 'ml' : 'en')}
-          >
-            {lang === 'en' ? 'മലയാളം' : 'English'}
-          </Button>
+          <div className="flex gap-1">
+            {(['en', 'ml', 'hi', 'ta'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLang(code)}
+                className={`px-2 py-1 rounded-lg text-xs font-bold uppercase border cursor-pointer ${
+                  lang === code
+                    ? 'bg-[var(--sf-accent)] text-slate-950 border-[var(--sf-accent)]'
+                    : 'border-[var(--sf-border)] text-[var(--sf-text-muted)]'
+                }`}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
         </div>
 
         <Card className="space-y-4">
@@ -215,7 +281,79 @@ export function CustomerStatusPage() {
           </motion.div>
 
           <BubbleStreamProgress progress={progressForStatus(data.status)} />
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--sf-text-muted)]">
+            <span>{CUSTOMER_TRANSLATIONS[lang].liveProgress}</span>
+            {ecoMetrics?.available && (
+              <Badge variant="mint">Eco Saved: {ecoMetrics.litresSaved}L</Badge>
+            )}
+          </div>
         </Card>
+
+        {valetInfo?.trip && (
+          <Card className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-sm">Valet {valetInfo.trip.tripType}</h2>
+              <Badge variant="aqua">{valetInfo.trip.status}</Badge>
+            </div>
+            <p className="text-xs text-[var(--sf-text-muted)]">
+              Driver: <strong>{valetInfo.trip.driverName}</strong> · Handover OTP:{' '}
+              <strong className="font-mono text-sm text-[var(--sf-accent)]">
+                {valetInfo.trip.handoverOtp}
+              </strong>
+            </p>
+          </Card>
+        )}
+
+        {/* Tip Crew & 48h Rain Guarantee */}
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-sm">{CUSTOMER_TRANSLATIONS[lang].tipCrew}</h2>
+            {tipSentPaise && <Badge variant="mint">Tipped {formatINRFromPaise(tipSentPaise)}</Badge>}
+          </div>
+          {!tipSentPaise && (
+            <div className="grid grid-cols-3 gap-2">
+              {[5000, 10000, 20000].map((amt) => (
+                <Button
+                  key={amt}
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  loading={tipMutation.isPending}
+                  onClick={() => tipMutation.mutate(amt)}
+                >
+                  {formatINRFromPaise(amt)}
+                </Button>
+              ))}
+            </div>
+          )}
+          <div className="pt-2 border-t border-[var(--sf-border)] flex items-center justify-between gap-2">
+            <span className="text-xs text-[var(--sf-text-muted)]">
+              48h Rain Guarantee: Free rinse if it rains
+            </span>
+            {rainCoupon ? (
+              <Badge variant="gold">{rainCoupon}</Badge>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                loading={rainMutation.isPending}
+                onClick={() => rainMutation.mutate()}
+              >
+                Claim Rain Rinse
+              </Button>
+            )}
+          </div>
+        </Card>
+
+        {loungeInfo && (
+          <Card className="text-xs text-[var(--sf-text-muted)] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Lounge Wi-Fi: <strong className="text-[var(--sf-text)]">{loungeInfo.wifiSsid}</strong>
+            </span>
+            <span className="font-mono">Pass: {loungeInfo.wifiGuestPass}</span>
+          </Card>
+        )}
 
         {/* Bill & UPI Payment */}
         <Card className="space-y-3">
