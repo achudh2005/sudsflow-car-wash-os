@@ -19,6 +19,7 @@
     { "idx": 14, "version": "7", "when": 1796801300000, "tag": "0014_utility_tracker", "breakpoints": true },
     { "idx": 15, "version": "7", "when": 1796801400000, "tag": "0015_opening_closing_checklists", "breakpoints": true },
     { "idx": 16, "version": "7", "when": 1796801500000, "tag": "0016_shared_device_pin", "breakpoints": true },
-    { "idx": 17, "version": "7", "when": 1796801600000, "tag": "0017_flash_autopilot", "breakpoints": true }
+    { "idx": 17, "version": "7", "when": 1796801600000, "tag": "0017_flash_autopilot", "breakpoints": true },
+    { "idx": 18, "version": "7", "when": 1796801700000, "tag": "0018_futuristic_suite", "breakpoints": true }
   ]
 }

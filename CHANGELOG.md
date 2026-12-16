@@ -2,6 +2,14 @@
 
 All notable changes to **SudsFlow: Car Wash Business OS** are documented in this file.
 
+## [feat-batch3-21-35-ai-cx] - Batch 3: Futuristic Customer Experience & Smart AI Studio (Features 21–35)
+
+### Added
+- `0018_futuristic_suite.sql` & Drizzle schema (`crew_tips`, `wash_passes`, `valet_trips`, `household_wallets`, `bay_telemetry`, `shift_swaps`, `key_rack_slots`, `fleet_accounts`, `coating_warranties`, `partner_vouchers`).
+- Pure engines in `@sudsflow/shared`: AI Paint & Swirl Analyzer, Voice Wash Command Parser, Real-Data Eco Savings Calculator, 4-Language Customer Dictionary (EN/ML/HI/TA), Gloss Delta Scorer, and Interactive Package Recommender.
+- `/api/cx` & `/api/public/cx` routes + `cx.service.ts` with Wash Passes, Valet OTP Tracker, Household Wallet, 48h Rain Guarantee, One-Tap Crew Tipping, Lounge Wi-Fi & Comfort, and Milestone Celebrations.
+- `VoiceCheckInButton`, AI Paint & Package Advisor in `StaffRegisterPage.tsx`, 4-language & Crew Tipping & Rain Guarantee & Valet OTP in `CustomerStatusPage.tsx`, and Futuristic Feature Toggles in `OwnerSettingsPage.tsx`.
+
 ## [feat-20-flash-autopilot] - Flash Offer Autopilot for Quiet Hours
 
 ### Added

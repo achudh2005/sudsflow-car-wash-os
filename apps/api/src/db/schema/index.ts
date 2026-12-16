@@ -6,3 +6,4 @@ export * from './finance.js';
 export * from './inventory.js';
 export * from './retention.js';
 export * from './messaging.js';
+export * from './futuristic.js';
