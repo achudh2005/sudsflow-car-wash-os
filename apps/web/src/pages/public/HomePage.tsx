@@ -64,6 +64,14 @@ export function HomePage() {
     queryFn: () => apiRequest<PublicStudioData>('/api/public/studio'),
   });
 
+  const { data: studioMetrics } = useQuery({
+    queryKey: ['public-studio-metrics'],
+    queryFn: () =>
+      apiRequest<{ totalWashes: number; available: boolean; litresSaved: number; label: string }>(
+        '/api/public/studio-metrics',
+      ),
+  });
+
   const waDigits = (studio?.whatsappNumber ?? '+919847000001').replace(/\D/g, '');
 
   return (
@@ -129,6 +137,14 @@ export function HomePage() {
                 </Button>
               </a>
             </div>
+            {studioMetrics?.available && (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--sf-mint)]/10 border border-[var(--sf-mint)]/30 text-xs text-[var(--sf-mint)] font-semibold">
+                <span>
+                  Eco Transparency: {studioMetrics.totalWashes} washes · {studioMetrics.litresSaved}L
+                  water saved
+                </span>
+              </div>
+            )}
           </motion.div>
 
           {/* Animated WhatsApp Phone Mockup */}

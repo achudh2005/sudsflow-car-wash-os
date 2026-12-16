@@ -99,6 +99,49 @@ export function OwnerReportsPage() {
     queryFn: () => apiRequest<EtaAccuracyData>('/api/orders/eta-accuracy'),
   });
 
+  const { data: churnRadar } = useQuery({
+    queryKey: ['enterprise-churn-radar'],
+    queryFn: () =>
+      apiRequest<{
+        customers: Array<{
+          customerId: string;
+          fullName: string;
+          daysSinceLastVisit: number;
+          churnScore: number;
+          riskLevel: string;
+        }>;
+      }>('/api/enterprise/churn-radar'),
+  });
+
+  const { data: branchBenchmarks } = useQuery({
+    queryKey: ['enterprise-branch-benchmarks'],
+    queryFn: () =>
+      apiRequest<{
+        leaderboard: Array<{
+          branchId: string;
+          branchName: string;
+          orderCount: number;
+          revenuePaise: number;
+        }>;
+      }>('/api/enterprise/branch-benchmarks'),
+  });
+
+  const gstr1ExportMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ format: string; count: number; entries: unknown[] }>(
+        '/api/enterprise/gstr1-export',
+      ),
+    onSuccess: async (res) => {
+      await shareOrDownloadTextFile({
+        filename: `sudsflow-gstr1-${new Date().toISOString().slice(0, 10)}.json`,
+        content: JSON.stringify(res, null, 2),
+        mimeType: 'application/json',
+        title: 'SudsFlow GSTR-1 / Tally Export',
+      });
+      pushToast({ title: `Exported ${res.count} GSTR-1 / Tally invoice entries` });
+    },
+  });
+
   const delayCheckMutation = useMutation({
     mutationFn: () =>
       apiRequest<{ checked: number; flagged: unknown[]; whatsappSentCount: number }>(
@@ -305,6 +348,68 @@ export function OwnerReportsPage() {
           </div>
         </Card>
       )}
+
+      {/* Batch 5: Churn Radar, Multi-Branch Benchmarks & GSTR-1 Export */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-sm">AI Customer Churn Radar</h2>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={gstr1ExportMutation.isPending}
+              onClick={() => gstr1ExportMutation.mutate()}
+            >
+              Export GSTR-1 / Tally
+            </Button>
+          </div>
+          {churnRadar && churnRadar.customers.length > 0 ? (
+            <div className="space-y-2">
+              {churnRadar.customers.slice(0, 5).map((c) => (
+                <div
+                  key={c.customerId}
+                  className="p-2.5 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] flex items-center justify-between text-xs"
+                >
+                  <div>
+                    <div className="font-bold">{c.fullName}</div>
+                    <div className="text-[var(--sf-text-muted)]">
+                      {c.daysSinceLastVisit}d since last visit
+                    </div>
+                  </div>
+                  <Badge variant={c.riskLevel === 'high' ? 'coral' : c.riskLevel === 'medium' ? 'gold' : 'mint'}>
+                    {c.riskLevel.toUpperCase()} ({c.churnScore}%)
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--sf-text-muted)]">No churn-risk alerts yet.</p>
+          )}
+        </Card>
+
+        <Card className="space-y-3">
+          <h2 className="font-bold text-sm">Multi-Branch Benchmark Leaderboard</h2>
+          {branchBenchmarks && branchBenchmarks.leaderboard.length > 0 ? (
+            <div className="space-y-2">
+              {branchBenchmarks.leaderboard.map((b, idx) => (
+                <div
+                  key={b.branchId}
+                  className="p-2.5 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] flex items-center justify-between text-xs"
+                >
+                  <span className="font-bold">
+                    #{idx + 1} {b.branchName}
+                  </span>
+                  <span className="tabular-nums font-semibold">
+                    {b.orderCount} orders · {formatINRFromPaise(b.revenuePaise)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--sf-text-muted)]">Single studio active.</p>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
